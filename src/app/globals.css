@@ -1,26 +1,62 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --obsidian: #0b1110;
+  --paper: #f6efdf;
+  --muted: #b1b4a6;
+  --signal: #c3ff4c;
+  --alert: #f55b4b;
+  --ink: #07100b;
+  --line: rgba(195, 255, 76, 0.22);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--obsidian);
+  --color-foreground: var(--paper);
+  --font-sans: var(--font-bricolage);
+  --font-mono: var(--font-plex-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(195, 255, 76, 0.1), transparent 32%),
+    radial-gradient(circle at 80% 20%, rgba(245, 91, 75, 0.08), transparent 28%),
+    linear-gradient(180deg, #0b1110 0%, #0f1a18 100%);
+  color: var(--paper);
+  font-family: var(--font-bricolage), sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 120%);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(195, 255, 76, 0.35);
+  color: var(--paper);
+}
+
+.font-display {
+  font-family: var(--font-fraunces), serif;
 }

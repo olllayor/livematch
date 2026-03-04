@@ -1,0 +1,431 @@
+import "server-only";
+
+import {
+  getFootballLeagueTable,
+  getFootballLeagues,
+  getFootballMatchDetail,
+  getFootballMatches,
+} from "@/lib/sportsrc/client";
+import {
+  normalizeFixture,
+  normalizeLeagueSummaryFromTable,
+  normalizeLeagueTable,
+  normalizeMatchDetail,
+} from "@/lib/sportsrc/normalizers";
+import {
+  aggregateLeagueScores,
+} from "@/lib/football/aggregate-live";
+import { buildFallbackLiveMatches } from "@/lib/football/live-fallback";
+import type {
+  EnrichedMatchCard,
+  HomePayload,
+  LeagueScoresPayload,
+  LeagueSummary,
+  LeagueTablePayload,
+  LivePayload,
+  MatchPayload,
+} from "@/lib/football/types";
+import { buildMeta, type ServiceResult } from "@/lib/http/api-response";
+import { AppError, toAppError } from "@/lib/http/errors";
+
+type CacheEntry<T> = {
+  data: T;
+  upstreamLastUpdated?: string;
+  updatedAt: string;
+};
+
+const memoryCache = new Map<string, CacheEntry<unknown>>();
+
+type LoaderResult<T> = {
+  data: T;
+  degraded?: boolean;
+  upstreamLastUpdated?: string;
+};
+
+async function withMemoryFallback<T>(
+  key: string,
+  loader: () => Promise<LoaderResult<T>>,
+): Promise<ServiceResult<T>> {
+  try {
+    const result = await loader();
+    const updatedAt = new Date().toISOString();
+
+    memoryCache.set(key, {
+      data: result.data,
+      upstreamLastUpdated: result.upstreamLastUpdated,
+      updatedAt,
+    });
+
+    return {
+      data: result.data,
+      meta: buildMeta({
+        degraded: result.degraded ?? false,
+        stale: false,
+        upstreamLastUpdated: result.upstreamLastUpdated,
+      }),
+    };
+  } catch (error) {
+    const appError = toAppError(error);
+
+    if (appError.code === "NOT_FOUND") {
+      throw appError;
+    }
+
+    const cached = memoryCache.get(key) as CacheEntry<T> | undefined;
+
+    if (!cached) {
+      throw appError;
+    }
+
+    return {
+      data: cached.data,
+      meta: buildMeta({
+        stale: true,
+        degraded: true,
+        upstreamLastUpdated: cached.upstreamLastUpdated,
+      }),
+    };
+  }
+}
+
+function normalizeLeagueDirectory(
+  leagues: Awaited<ReturnType<typeof getFootballLeagues>>,
+): LeagueSummary[] {
+  return leagues.map((league) => ({
+    code: league.id,
+    name: league.name,
+    emblemUrl: null,
+    country: null,
+  }));
+}
+
+function findFixtureById(
+  fixtures: EnrichedMatchCard[],
+  matchId: string | null | undefined,
+) {
+  if (!matchId) {
+    return null;
+  }
+
+  return fixtures.find((fixture) => fixture.matchId === matchId) ?? null;
+}
+
+async function hydrateStreamAvailability(
+  fixture: EnrichedMatchCard | null,
+): Promise<EnrichedMatchCard | null> {
+  if (!fixture) {
+    return null;
+  }
+
+  try {
+    const detail = await getFootballMatchDetail(fixture.matchId);
+    return {
+      ...fixture,
+      hasStream: detail.sources.length > 0,
+      sourceCount: detail.sources.length,
+    };
+  } catch {
+    return fixture;
+  }
+}
+
+function buildFixtureScoreMap(
+  liveMatches: Awaited<ReturnType<typeof aggregateLeagueScores>>["liveMatches"],
+  finishedMatches: Awaited<
+    ReturnType<typeof aggregateLeagueScores>
+  >["finishedMatches"],
+) {
+  const scoreMap = new Map<
+    string,
+    {
+      score: (typeof liveMatches)[number]["score"];
+      status: (typeof liveMatches)[number]["status"];
+      league: (typeof liveMatches)[number]["league"];
+    }
+  >();
+
+  [...liveMatches, ...finishedMatches].forEach((match) => {
+    if (!match.sportsrcMatchId) {
+      return;
+    }
+
+    scoreMap.set(match.sportsrcMatchId, {
+      score: match.score,
+      status: match.status,
+      league: match.league,
+    });
+  });
+
+  return scoreMap;
+}
+
+async function getCoreFootballSnapshot() {
+  const [leagues, fixtures] = await Promise.all([
+    getFootballLeagues(),
+    getFootballMatches(),
+  ]);
+
+  const aggregate = await aggregateLeagueScores(leagues, fixtures);
+  const liveMatches =
+    aggregate.liveMatches.length > 0
+      ? aggregate.liveMatches
+      : buildFallbackLiveMatches(fixtures);
+  const scoreMap = buildFixtureScoreMap(
+    liveMatches,
+    aggregate.finishedMatches,
+  );
+
+  const enrichedFixtures = fixtures.map((fixture) => {
+    const scoreContext = scoreMap.get(fixture.id);
+
+    return normalizeFixture(fixture, {
+      league: scoreContext?.league ?? null,
+      score: scoreContext?.score ?? null,
+      status: scoreContext?.status,
+    });
+  });
+
+  return {
+    leagues: normalizeLeagueDirectory(leagues),
+    fixtures,
+    enrichedFixtures,
+    aggregate,
+    liveMatches,
+  };
+}
+
+export async function getFootballHomePayload(): Promise<ServiceResult<HomePayload>> {
+  return withMemoryFallback("home-payload", async () => {
+    const snapshot = await getCoreFootballSnapshot();
+    const featuredCandidate =
+      findFixtureById(snapshot.enrichedFixtures, snapshot.liveMatches[0]?.sportsrcMatchId) ??
+      snapshot.enrichedFixtures.find((fixture) => fixture.popular) ??
+      snapshot.enrichedFixtures[0] ??
+      null;
+
+    const featuredMatch = await hydrateStreamAvailability(featuredCandidate);
+
+    return {
+      degraded: snapshot.aggregate.degraded,
+      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+      data: {
+        featuredMatch,
+        liveMatches: snapshot.liveMatches.slice(0, 14),
+        popularMatches: snapshot.enrichedFixtures
+          .filter((fixture) => fixture.popular)
+          .sort(
+            (left, right) =>
+              new Date(left.kickoffAt).getTime() -
+              new Date(right.kickoffAt).getTime(),
+          )
+          .slice(0, 8),
+        upcomingMatches: snapshot.enrichedFixtures
+          .filter((fixture) => fixture.status !== "FINISHED")
+          .sort(
+            (left, right) =>
+              new Date(left.kickoffAt).getTime() -
+              new Date(right.kickoffAt).getTime(),
+          )
+          .slice(0, 16),
+        leagues: snapshot.leagues,
+        searchFixtures: snapshot.enrichedFixtures.slice(0, 80),
+      },
+    };
+  });
+}
+
+export async function getFootballLivePayload(): Promise<ServiceResult<LivePayload>> {
+  return withMemoryFallback("live-payload", async () => {
+    const snapshot = await getCoreFootballSnapshot();
+    const featuredCandidate =
+      findFixtureById(snapshot.enrichedFixtures, snapshot.liveMatches[0]?.sportsrcMatchId) ??
+      null;
+
+    return {
+      degraded: snapshot.aggregate.degraded,
+      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+      data: {
+        featuredMatch: await hydrateStreamAvailability(featuredCandidate),
+        liveMatches: snapshot.liveMatches,
+        leagues: snapshot.leagues,
+      },
+    };
+  });
+}
+
+export async function getFootballFixturesPayload(): Promise<
+  ServiceResult<EnrichedMatchCard[]>
+> {
+  return withMemoryFallback("fixtures-payload", async () => {
+    const snapshot = await getCoreFootballSnapshot();
+
+    return {
+      degraded: snapshot.aggregate.degraded,
+      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+      data: snapshot.enrichedFixtures,
+    };
+  });
+}
+
+export async function getFootballLeaguesPayload(): Promise<
+  ServiceResult<LeagueSummary[]>
+> {
+  return withMemoryFallback("league-directory", async () => {
+    const leagues = normalizeLeagueDirectory(await getFootballLeagues());
+
+    return {
+      data: leagues,
+    };
+  });
+}
+
+export async function getFootballMatchPayload(
+  matchId: string,
+): Promise<ServiceResult<MatchPayload>> {
+  return withMemoryFallback(`match-payload:${matchId}`, async () => {
+    const [detail, snapshot] = await Promise.all([
+      getFootballMatchDetail(matchId),
+      getCoreFootballSnapshot(),
+    ]);
+
+    const scoreContext =
+      snapshot.liveMatches.find((match) => match.sportsrcMatchId === matchId) ??
+      snapshot.aggregate.finishedMatches.find(
+        (match) => match.sportsrcMatchId === matchId,
+      ) ??
+      null;
+
+    const match = normalizeMatchDetail(detail, {
+      league: scoreContext?.league ?? null,
+      score: scoreContext?.score ?? null,
+      status: scoreContext?.status,
+    });
+
+    const relatedMatches = snapshot.enrichedFixtures
+      .filter((fixture) => fixture.matchId !== matchId)
+      .filter((fixture) => {
+        const hoursApart =
+          Math.abs(
+            new Date(fixture.kickoffAt).getTime() - new Date(match.kickoffAt).getTime(),
+          ) /
+          (1000 * 60 * 60);
+
+        return hoursApart <= 8 || fixture.popular;
+      })
+      .slice(0, 6);
+
+    return {
+      degraded: snapshot.aggregate.degraded,
+      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+      data: {
+        match,
+        scoreContext,
+        relatedMatches,
+      },
+    };
+  });
+}
+
+export async function getFootballLeagueTablePayload(
+  code: string,
+): Promise<ServiceResult<LeagueTablePayload>> {
+  return withMemoryFallback(`league-table:${code}`, async () => {
+    const table = await getFootballLeagueTable(code);
+    const normalized = normalizeLeagueTable(table);
+
+    return {
+      upstreamLastUpdated: normalized.lastUpdated ?? undefined,
+      data: normalized,
+    };
+  });
+}
+
+export async function getFootballLeagueScoresPayload(
+  code: string,
+): Promise<ServiceResult<LeagueScoresPayload>> {
+  return withMemoryFallback(`league-scores:${code}`, async () => {
+    const [table, fixtures, leagueDirectory] = await Promise.all([
+      getFootballLeagueTable(code).catch((error) => {
+        const appError = toAppError(error);
+        if (appError.code === "NOT_FOUND") {
+          return null;
+        }
+
+        throw error;
+      }),
+      getFootballMatches(),
+      getFootballLeagues(),
+    ]);
+
+    if (!table && !leagueDirectory.some((league) => league.id === code)) {
+      throw new AppError("NOT_FOUND", `League ${code} was not found.`, 404);
+    }
+
+    const aggregate = await aggregateLeagueScores(
+      leagueDirectory.filter((league) => league.id === code),
+      fixtures,
+    );
+
+    const league =
+      table ? normalizeLeagueSummaryFromTable(table) : aggregate.liveMatches[0]?.league ??
+      aggregate.finishedMatches[0]?.league ??
+      {
+        code,
+        name:
+          leagueDirectory.find((league) => league.id === code)?.name ?? code,
+        emblemUrl: null,
+        country: null,
+      };
+
+    return {
+      degraded: aggregate.degraded,
+      upstreamLastUpdated:
+        aggregate.upstreamLastUpdated ?? table?.last_updated ?? undefined,
+      data: {
+        league,
+        liveMatches: aggregate.liveMatches,
+        finishedMatches: aggregate.finishedMatches,
+        lastUpdated: aggregate.upstreamLastUpdated ?? table?.last_updated ?? null,
+      },
+    };
+  });
+}
+
+export async function getUpstreamHealthPayload() {
+  try {
+    const [home, leagues] = await Promise.all([
+      getFootballMatches(),
+      getFootballLeagues(),
+    ]);
+
+    return {
+      healthy: true,
+      checks: {
+        matches: home.length,
+        leagues: leagues.length,
+      },
+    };
+  } catch (error) {
+    const appError = toAppError(error);
+
+    return {
+      healthy: false,
+      checks: {
+        matches: 0,
+        leagues: 0,
+      },
+      error: {
+        code: appError.code,
+        message: appError.message,
+      },
+    };
+  }
+}
+
+export function assertFound<T>(value: T | null | undefined, message: string): T {
+  if (!value) {
+    throw new AppError("NOT_FOUND", message, 404);
+  }
+
+  return value;
+}
