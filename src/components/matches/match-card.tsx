@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import Image from "next/image";
 import Link from "next/link";
 
 import { EntityAvatar } from "@/components/ui/entity-avatar";
@@ -21,11 +22,12 @@ export function MatchCard({ match }: MatchCardProps) {
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             {tournamentImage ? (
-              <img
+              <Image
                 src={tournamentImage}
                 alt={`${match.league?.name ?? "Tournament"} image`}
+                width={32}
+                height={32}
                 className="h-8 w-8 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] object-cover"
-                loading="lazy"
               />
             ) : null}
             <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">

@@ -10,14 +10,14 @@ const items: LeagueScoreItem[] = [
     sportsrcMatchId: "fixture-1",
     kickoffAt: "2026-03-04T12:00:00Z",
     status: "LIVE",
-    tournamentImageUrl: "https://example.com/pl.png",
+    tournamentImageUrl: "https://sportsrc.org/img/score/PL.png",
     homeTeam: {
       name: "Arsenal",
-      badgeUrl: "https://example.com/arsenal.png",
+      badgeUrl: "https://sportsrc.org/img/score/57.png",
     },
     awayTeam: {
       name: "Chelsea",
-      badgeUrl: "https://example.com/chelsea.png",
+      badgeUrl: "https://sportsrc.org/img/score/61.png",
     },
     score: {
       home: 2,

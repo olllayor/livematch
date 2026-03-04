@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import Image from "next/image";
 import Link from "next/link";
 
 import { EntityAvatar } from "@/components/ui/entity-avatar";
@@ -44,11 +45,12 @@ export function ScoreList({
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       {item.tournamentImageUrl ? (
-                        <img
+                        <Image
                           src={item.tournamentImageUrl}
                           alt={`${item.league.name} image`}
+                          width={32}
+                          height={32}
                           className="h-8 w-8 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] object-cover"
-                          loading="lazy"
                         />
                       ) : null}
                       <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">

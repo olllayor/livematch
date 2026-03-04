@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import Image from "next/image";
 
 import { MatchGrid } from "@/components/matches/match-grid";
 import { StreamPlayer } from "@/components/player/stream-player";
@@ -101,11 +102,12 @@ export function MatchDetailShell({
             </h2>
             <div className="flex items-center gap-2">
               {scoreContext?.tournamentImageUrl ? (
-                <img
+                <Image
                   src={scoreContext.tournamentImageUrl}
                   alt={`${scoreContext.league.name} image`}
+                  width={32}
+                  height={32}
                   className="h-8 w-8 rounded-xl border border-[var(--border)] object-cover"
-                  loading="lazy"
                 />
               ) : null}
               <p className="text-sm text-[var(--muted-ink)]">

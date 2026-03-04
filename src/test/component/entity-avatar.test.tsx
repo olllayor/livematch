@@ -8,7 +8,7 @@ describe("EntityAvatar", () => {
     render(
       <EntityAvatar
         name="Arsenal FC"
-        imageUrl="https://example.com/does-not-exist.png"
+        imageUrl="https://sportsrc.org/img/score/does-not-exist.png"
         alt="Arsenal crest"
       />,
     );

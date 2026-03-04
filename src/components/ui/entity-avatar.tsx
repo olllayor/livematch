@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 function getInitials(name: string) {
@@ -31,6 +32,18 @@ function sizeClass(size: "sm" | "md" | "lg") {
   return "h-10 w-10 text-xs";
 }
 
+function pixelSize(size: "sm" | "md" | "lg") {
+  if (size === "sm") {
+    return 32;
+  }
+
+  if (size === "lg") {
+    return 56;
+  }
+
+  return 40;
+}
+
 export function EntityAvatar({
   name,
   imageUrl,
@@ -51,6 +64,7 @@ export function EntityAvatar({
   }, [imageUrl]);
 
   const shouldShowImage = Boolean(imageUrl) && !failed;
+  const avatarSize = pixelSize(size);
 
   return (
     <span
@@ -59,12 +73,13 @@ export function EntityAvatar({
       title={name}
     >
       {shouldShowImage ? (
-        <img
-          src={imageUrl ?? undefined}
+        <Image
+          src={imageUrl as string}
           alt={alt ?? `${name} badge`}
+          width={avatarSize}
+          height={avatarSize}
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
-          loading="lazy"
         />
       ) : (
         <span>{getInitials(name)}</span>
