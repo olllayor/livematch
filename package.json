@@ -2,6 +2,16 @@
   "name": "livematch",
   "version": "0.1.0",
   "private": true,
+  "description": "Football-first streaming hub with SportSRC-backed live scores, league tables, and match watch pages.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olllayor/livematch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/olllayor/livematch/issues"
+  },
+  "homepage": "https://github.com/olllayor/livematch#readme",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
