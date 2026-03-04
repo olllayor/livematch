@@ -123,6 +123,29 @@ export type MatchPayload = {
   relatedMatches: EnrichedMatchCard[];
 };
 
+export type MultiviewUnavailableReason =
+  | "NOT_FOUND"
+  | "UPSTREAM_UNAVAILABLE"
+  | "UPSTREAM_INVALID"
+  | "RATE_LIMITED"
+  | "INTERNAL_ERROR";
+
+export type MultiviewUnavailableItem = {
+  matchId: string;
+  reason: MultiviewUnavailableReason;
+  message: string;
+};
+
+export type MultiviewMatchItem = {
+  match: MatchDetail;
+  scoreContext: LeagueScoreItem | null;
+};
+
+export type MultiviewPayload = {
+  items: MultiviewMatchItem[];
+  unavailable: MultiviewUnavailableItem[];
+};
+
 export type ServicePayload<T> = {
   data: T;
   meta: ApiMeta;

@@ -1,5 +1,7 @@
 import "server-only";
 
+import pLimit from "p-limit";
+
 import {
   getFootballLeagueTable,
   getFootballLeagues,
@@ -16,6 +18,9 @@ import {
   aggregateLeagueScores,
 } from "@/lib/football/aggregate-live";
 import {
+  sanitizeMultiviewMatchIds,
+} from "@/lib/football/multiview";
+import {
   getIdentityDirectory,
   resolveTeamBadgeForName,
   resolveTournamentImageUrl,
@@ -31,6 +36,7 @@ import type {
   LeagueTablePayload,
   LivePayload,
   MatchPayload,
+  MultiviewPayload,
 } from "@/lib/football/types";
 import { buildMeta, type ServiceResult } from "@/lib/http/api-response";
 import { AppError, toAppError } from "@/lib/http/errors";
@@ -177,6 +183,30 @@ function findFixtureById(
   }
 
   return fixtures.find((fixture) => fixture.matchId === matchId) ?? null;
+}
+
+function withFixtureIdentity(
+  match: ReturnType<typeof normalizeMatchDetail>,
+  fixtureContext: EnrichedMatchCard | null,
+) {
+  if (!fixtureContext) {
+    return match;
+  }
+
+  return {
+    ...match,
+    teams: {
+      home: {
+        ...match.teams.home,
+        badgeUrl: match.teams.home.badgeUrl ?? fixtureContext.teams.home.badgeUrl,
+      },
+      away: {
+        ...match.teams.away,
+        badgeUrl: match.teams.away.badgeUrl ?? fixtureContext.teams.away.badgeUrl,
+      },
+    },
+    league: match.league ?? fixtureContext.league,
+  };
 }
 
 async function hydrateStreamAvailability(
@@ -468,24 +498,7 @@ export async function getFootballMatchPayload(
       status: scoreContext?.status,
     });
     const fixtureContext = findFixtureById(snapshot.enrichedFixtures, matchId);
-    const matchWithIdentity = fixtureContext
-      ? {
-          ...match,
-          teams: {
-            home: {
-              ...match.teams.home,
-              badgeUrl:
-                match.teams.home.badgeUrl ?? fixtureContext.teams.home.badgeUrl,
-            },
-            away: {
-              ...match.teams.away,
-              badgeUrl:
-                match.teams.away.badgeUrl ?? fixtureContext.teams.away.badgeUrl,
-            },
-          },
-          league: match.league ?? fixtureContext.league,
-        }
-      : match;
+    const matchWithIdentity = withFixtureIdentity(match, fixtureContext);
 
     const relatedMatches = snapshot.enrichedFixtures
       .filter((fixture) => fixture.matchId !== matchId)
@@ -510,6 +523,119 @@ export async function getFootballMatchPayload(
       },
     };
   });
+}
+
+export async function getFootballMultiviewPayload(
+  matchIds: string[],
+): Promise<ServiceResult<MultiviewPayload>> {
+  const sanitizedMatchIds = sanitizeMultiviewMatchIds(matchIds);
+
+  return withMemoryFallback(
+    `multiview-payload:${sanitizedMatchIds.join(",")}`,
+    async () => {
+      const snapshot = await getCoreFootballSnapshot();
+
+      if (sanitizedMatchIds.length === 0) {
+        return {
+          degraded: snapshot.aggregate.degraded,
+          upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+          data: {
+            items: [],
+            unavailable: [],
+          },
+        };
+      }
+
+      const detailLimit = pLimit(4);
+      type DetailFetchResult =
+        | {
+            matchId: string;
+            detail: Awaited<ReturnType<typeof getFootballMatchDetail>>;
+            error: null;
+          }
+        | {
+            matchId: string;
+            detail: null;
+            error: AppError;
+          };
+
+      const settled: DetailFetchResult[] = await Promise.all(
+        sanitizedMatchIds.map((matchId) =>
+          detailLimit(async () => {
+            try {
+              const detail = await getFootballMatchDetail(matchId);
+
+              return {
+                matchId,
+                detail,
+                error: null,
+              };
+            } catch (error) {
+              return {
+                matchId,
+                detail: null,
+                error: toAppError(error),
+              };
+            }
+          }),
+        ),
+      );
+
+      const items = settled
+        .filter(
+          (
+            item,
+          ): item is Extract<DetailFetchResult, { error: null }> =>
+            item.error === null,
+        )
+        .map((item) => {
+          const scoreContext =
+            snapshot.liveMatches.find(
+              (liveMatch) => liveMatch.sportsrcMatchId === item.matchId,
+            ) ??
+            snapshot.aggregate.finishedMatches.find(
+              (finishedMatch) => finishedMatch.sportsrcMatchId === item.matchId,
+            ) ??
+            null;
+
+          const normalized = normalizeMatchDetail(item.detail, {
+            league: scoreContext?.league ?? null,
+            score: scoreContext?.score ?? null,
+            status: scoreContext?.status,
+          });
+
+          return {
+            match: withFixtureIdentity(
+              normalized,
+              findFixtureById(snapshot.enrichedFixtures, item.matchId),
+            ),
+            scoreContext,
+          };
+        });
+
+      const unavailable = settled
+        .filter(
+          (
+            item,
+          ): item is Extract<DetailFetchResult, { detail: null }> =>
+            item.detail === null,
+        )
+        .map((item) => ({
+          matchId: item.matchId,
+          reason: item.error.code,
+          message: item.error.message,
+        }));
+
+      return {
+        degraded: snapshot.aggregate.degraded || unavailable.length > 0,
+        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+        data: {
+          items,
+          unavailable,
+        },
+      };
+    },
+  );
 }
 
 export async function getFootballLeagueTablePayload(
