@@ -1,0 +1,74 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+function getInitials(name: string) {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (parts.length === 0) {
+    return "?";
+  }
+
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
+function sizeClass(size: "sm" | "md" | "lg") {
+  if (size === "sm") {
+    return "h-8 w-8 text-[10px]";
+  }
+
+  if (size === "lg") {
+    return "h-14 w-14 text-sm";
+  }
+
+  return "h-10 w-10 text-xs";
+}
+
+export function EntityAvatar({
+  name,
+  imageUrl,
+  alt,
+  size = "md",
+  className = "",
+}: {
+  name: string;
+  imageUrl: string | null | undefined;
+  alt?: string;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
+  const shouldShowImage = Boolean(imageUrl) && !failed;
+
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)] font-semibold text-[var(--muted-ink)] ${sizeClass(size)} ${className}`}
+      aria-label={alt ?? `${name} badge`}
+      title={name}
+    >
+      {shouldShowImage ? (
+        <img
+          src={imageUrl ?? undefined}
+          alt={alt ?? `${name} badge`}
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+          loading="lazy"
+        />
+      ) : (
+        <span>{getInitials(name)}</span>
+      )}
+    </span>
+  );
+}

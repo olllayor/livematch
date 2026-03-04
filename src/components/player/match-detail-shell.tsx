@@ -5,7 +5,10 @@ import { format } from "date-fns";
 
 import { MatchGrid } from "@/components/matches/match-grid";
 import { StreamPlayer } from "@/components/player/stream-player";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { StatusChip } from "@/components/ui/status-chip";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { fetchApi, unwrapApiResponse } from "@/lib/http/client";
 import type { ApiMeta } from "@/lib/http/api-response";
 import type { MatchPayload } from "@/lib/football/types";
@@ -54,45 +57,73 @@ export function MatchDetailShell({
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="space-y-5">
-          <div className="rounded-[2.5rem] border border-white/10 bg-[rgba(15,23,21,0.86)] p-6">
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--signal)]">
+          <SurfaceCard className="space-y-4">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
               Match page
             </p>
-            <h1 className="mt-3 font-display text-5xl text-[var(--paper)]">
-              {match.title}
-            </h1>
-            <div className="mt-5 flex flex-wrap gap-4 text-sm text-[var(--muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h1 className="text-3xl font-semibold text-[var(--paper)] md:text-4xl">
+                {match.title}
+              </h1>
+              <StatusChip status={match.status} />
+            </div>
+            <div className="flex items-center gap-2">
+              <EntityAvatar
+                name={match.teams.home.name}
+                imageUrl={match.teams.home.badgeUrl}
+                alt={`${match.teams.home.name} crest`}
+                size="sm"
+              />
+              <EntityAvatar
+                name={match.teams.away.name}
+                imageUrl={match.teams.away.badgeUrl}
+                alt={`${match.teams.away.name} crest`}
+                size="sm"
+              />
+            </div>
+            <div className="flex flex-wrap gap-4 text-sm text-[var(--muted-ink)]">
               <span>{format(new Date(match.kickoffAt), "EEE, MMM d · HH:mm")}</span>
               <span>{match.league?.name ?? "Football feed"}</span>
-              <span>{match.status}</span>
             </div>
-          </div>
+          </SurfaceCard>
           <StreamPlayer match={match} />
         </div>
 
         <aside className="space-y-5">
-          <div className="rounded-[2rem] border border-white/10 bg-[rgba(249,242,228,0.06)] p-5">
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+          <SurfaceCard className="space-y-3">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
               Score context
             </p>
-            <h2 className="mt-2 font-display text-3xl text-[var(--paper)]">
+            <h2 className="text-3xl font-semibold text-[var(--paper)]">
               {scoreContext
                 ? `${scoreContext.score.home ?? "–"} : ${scoreContext.score.away ?? "–"}`
-                : "Awaiting linked score feed"}
+                : "Awaiting linked score"}
             </h2>
-            <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-              {scoreContext
-                ? `Linked from ${scoreContext.league.name}. Referee: ${scoreContext.referee ?? "TBC"}.`
-                : "This match page is live even when SportSRC score reconciliation cannot safely link the fixture to a league feed."}
-            </p>
-          </div>
+            <div className="flex items-center gap-2">
+              {scoreContext?.tournamentImageUrl ? (
+                <img
+                  src={scoreContext.tournamentImageUrl}
+                  alt={`${scoreContext.league.name} image`}
+                  className="h-8 w-8 rounded-xl border border-[var(--border)] object-cover"
+                  loading="lazy"
+                />
+              ) : null}
+              <p className="text-sm text-[var(--muted-ink)]">
+                {scoreContext
+                  ? `Linked from ${scoreContext.league.name}. Referee: ${scoreContext.referee ?? "TBC"}.`
+                  : "This match page remains available even when score-feed reconciliation cannot safely link this fixture."}
+              </p>
+            </div>
+          </SurfaceCard>
 
-          <div className="rounded-[2rem] border border-white/10 bg-black/10 p-5 text-sm leading-6 text-[var(--muted)]">
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+          <SurfaceCard>
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
               Legal note
             </p>
-            <p className="mt-3">{match.disclaimer}</p>
-          </div>
+            <p className="mt-3 text-sm leading-6 text-[var(--muted-ink)]">
+              {match.disclaimer}
+            </p>
+          </SurfaceCard>
         </aside>
       </section>
 

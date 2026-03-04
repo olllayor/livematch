@@ -15,10 +15,17 @@ import {
 import {
   aggregateLeagueScores,
 } from "@/lib/football/aggregate-live";
+import {
+  getIdentityDirectory,
+  resolveTeamBadgeForName,
+  resolveTournamentImageUrl,
+  type IdentityDirectory,
+} from "@/lib/football/identity-directory";
 import { buildFallbackLiveMatches } from "@/lib/football/live-fallback";
 import type {
   EnrichedMatchCard,
   HomePayload,
+  LeagueScoreItem,
   LeagueScoresPayload,
   LeagueSummary,
   LeagueTablePayload,
@@ -90,13 +97,75 @@ async function withMemoryFallback<T>(
 
 function normalizeLeagueDirectory(
   leagues: Awaited<ReturnType<typeof getFootballLeagues>>,
+  identityDirectory?: IdentityDirectory,
 ): LeagueSummary[] {
   return leagues.map((league) => ({
     code: league.id,
-    name: league.name,
-    emblemUrl: null,
-    country: null,
+    name: identityDirectory?.leaguesByCode[league.id]?.name ?? league.name,
+    emblemUrl: identityDirectory?.leaguesByCode[league.id]?.emblemUrl ?? null,
+    country: identityDirectory?.leaguesByCode[league.id]?.country ?? null,
   }));
+}
+
+function backfillFixtureTeamBadges(
+  fixture: EnrichedMatchCard,
+  identityDirectory: IdentityDirectory,
+): EnrichedMatchCard {
+  const homeBadge =
+    fixture.teams.home.badgeUrl ??
+    resolveTeamBadgeForName(identityDirectory, fixture.teams.home.name);
+  const awayBadge =
+    fixture.teams.away.badgeUrl ??
+    resolveTeamBadgeForName(identityDirectory, fixture.teams.away.name);
+
+  const mappedLeague =
+    fixture.league &&
+    (identityDirectory.leaguesByCode[fixture.league.code]?.emblemUrl ||
+      identityDirectory.leaguesByCode[fixture.league.code]?.country)
+      ? {
+          ...fixture.league,
+          emblemUrl:
+            identityDirectory.leaguesByCode[fixture.league.code]?.emblemUrl ??
+            fixture.league.emblemUrl,
+          country:
+            identityDirectory.leaguesByCode[fixture.league.code]?.country ??
+            fixture.league.country,
+        }
+      : fixture.league;
+
+  return {
+    ...fixture,
+    teams: {
+      home: {
+        ...fixture.teams.home,
+        badgeUrl: homeBadge ?? null,
+      },
+      away: {
+        ...fixture.teams.away,
+        badgeUrl: awayBadge ?? null,
+      },
+    },
+    league: mappedLeague,
+  };
+}
+
+function enrichScoreItems(
+  items: LeagueScoreItem[],
+  fixturesById: Map<string, EnrichedMatchCard>,
+): LeagueScoreItem[] {
+  return items.map((item) => {
+    const linkedFixture = item.sportsrcMatchId
+      ? fixturesById.get(item.sportsrcMatchId)
+      : null;
+
+    return {
+      ...item,
+      tournamentImageUrl: resolveTournamentImageUrl(
+        item.league.emblemUrl,
+        linkedFixture?.posterUrl ?? null,
+      ),
+    };
+  });
 }
 
 function findFixtureById(
@@ -165,11 +234,52 @@ async function getCoreFootballSnapshot() {
     getFootballMatches(),
   ]);
 
-  const aggregate = await aggregateLeagueScores(leagues, fixtures);
+  const identity = await getIdentityDirectory(leagues);
+  const aggregateRaw = await aggregateLeagueScores(leagues, fixtures);
+
+  const normalizedFixtures = fixtures.map((fixture) => normalizeFixture(fixture));
+  const normalizedFixtureMap = new Map(
+    normalizedFixtures.map((fixture) => [fixture.matchId, fixture]),
+  );
+
+  const aggregate = {
+    ...aggregateRaw,
+    degraded: aggregateRaw.degraded || identity.degraded,
+    liveMatches: enrichScoreItems(aggregateRaw.liveMatches, normalizedFixtureMap),
+    finishedMatches: enrichScoreItems(
+      aggregateRaw.finishedMatches,
+      normalizedFixtureMap,
+    ),
+  };
+
   const liveMatches =
     aggregate.liveMatches.length > 0
-      ? aggregate.liveMatches
-      : buildFallbackLiveMatches(fixtures);
+      ? aggregate.liveMatches.map((item) => ({
+          ...item,
+          homeTeam: {
+            ...item.homeTeam,
+            badgeUrl:
+              item.homeTeam.badgeUrl ??
+              resolveTeamBadgeForName(identity.directory, item.homeTeam.name),
+          },
+          awayTeam: {
+            ...item.awayTeam,
+            badgeUrl:
+              item.awayTeam.badgeUrl ??
+              resolveTeamBadgeForName(identity.directory, item.awayTeam.name),
+          },
+        }))
+      : buildFallbackLiveMatches(fixtures, [], Date.now(), {
+          resolveTeamBadge: (teamName) =>
+            resolveTeamBadgeForName(identity.directory, teamName),
+        }).map((item) => ({
+          ...item,
+          tournamentImageUrl: resolveTournamentImageUrl(
+            item.league.emblemUrl,
+            item.tournamentImageUrl,
+          ),
+        }));
+
   const scoreMap = buildFixtureScoreMap(
     liveMatches,
     aggregate.finishedMatches,
@@ -179,18 +289,72 @@ async function getCoreFootballSnapshot() {
     const scoreContext = scoreMap.get(fixture.id);
 
     return normalizeFixture(fixture, {
-      league: scoreContext?.league ?? null,
+      league:
+        (scoreContext?.league &&
+          identity.directory.leaguesByCode[scoreContext.league.code]) ??
+        scoreContext?.league ??
+        null,
       score: scoreContext?.score ?? null,
       status: scoreContext?.status,
     });
-  });
+  }).map((fixture) => backfillFixtureTeamBadges(fixture, identity.directory));
+
+  const enrichedFixtureMap = new Map(
+    enrichedFixtures.map((fixture) => [fixture.matchId, fixture]),
+  );
+  const finishedMatches = enrichScoreItems(
+    aggregate.finishedMatches.map((item) => ({
+      ...item,
+      league:
+        identity.directory.leaguesByCode[item.league.code] ?? item.league,
+      homeTeam: {
+        ...item.homeTeam,
+        badgeUrl:
+          item.homeTeam.badgeUrl ??
+          resolveTeamBadgeForName(identity.directory, item.homeTeam.name),
+      },
+      awayTeam: {
+        ...item.awayTeam,
+        badgeUrl:
+          item.awayTeam.badgeUrl ??
+          resolveTeamBadgeForName(identity.directory, item.awayTeam.name),
+      },
+    })),
+    enrichedFixtureMap,
+  );
+
+  const finalizedLiveMatches = enrichScoreItems(
+    liveMatches.map((item) => ({
+      ...item,
+      league:
+        identity.directory.leaguesByCode[item.league.code] ?? item.league,
+    })),
+    enrichedFixtureMap,
+  );
 
   return {
-    leagues: normalizeLeagueDirectory(leagues),
+    leagues: normalizeLeagueDirectory(leagues, identity.directory),
     fixtures,
     enrichedFixtures,
-    aggregate,
-    liveMatches,
+    aggregate: {
+      ...aggregate,
+      liveMatches: finalizedLiveMatches,
+      finishedMatches,
+    },
+    liveMatches: finalizedLiveMatches,
+  };
+}
+
+function withIdentityLeagueSummary(
+  league: LeagueSummary,
+  identityDirectory: IdentityDirectory,
+) {
+  return {
+    ...league,
+    emblemUrl:
+      identityDirectory.leaguesByCode[league.code]?.emblemUrl ?? league.emblemUrl,
+    country:
+      identityDirectory.leaguesByCode[league.code]?.country ?? league.country,
   };
 }
 
@@ -271,9 +435,12 @@ export async function getFootballLeaguesPayload(): Promise<
   ServiceResult<LeagueSummary[]>
 > {
   return withMemoryFallback("league-directory", async () => {
-    const leagues = normalizeLeagueDirectory(await getFootballLeagues());
+    const leagueDirectory = await getFootballLeagues();
+    const identity = await getIdentityDirectory(leagueDirectory);
+    const leagues = normalizeLeagueDirectory(leagueDirectory, identity.directory);
 
     return {
+      degraded: identity.degraded,
       data: leagues,
     };
   });
@@ -300,6 +467,25 @@ export async function getFootballMatchPayload(
       score: scoreContext?.score ?? null,
       status: scoreContext?.status,
     });
+    const fixtureContext = findFixtureById(snapshot.enrichedFixtures, matchId);
+    const matchWithIdentity = fixtureContext
+      ? {
+          ...match,
+          teams: {
+            home: {
+              ...match.teams.home,
+              badgeUrl:
+                match.teams.home.badgeUrl ?? fixtureContext.teams.home.badgeUrl,
+            },
+            away: {
+              ...match.teams.away,
+              badgeUrl:
+                match.teams.away.badgeUrl ?? fixtureContext.teams.away.badgeUrl,
+            },
+          },
+          league: match.league ?? fixtureContext.league,
+        }
+      : match;
 
     const relatedMatches = snapshot.enrichedFixtures
       .filter((fixture) => fixture.matchId !== matchId)
@@ -318,7 +504,7 @@ export async function getFootballMatchPayload(
       degraded: snapshot.aggregate.degraded,
       upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
       data: {
-        match,
+        match: matchWithIdentity,
         scoreContext,
         relatedMatches,
       },
@@ -356,25 +542,78 @@ export async function getFootballLeagueScoresPayload(
       getFootballMatches(),
       getFootballLeagues(),
     ]);
+    const identity = await getIdentityDirectory(leagueDirectory);
 
     if (!table && !leagueDirectory.some((league) => league.id === code)) {
       throw new AppError("NOT_FOUND", `League ${code} was not found.`, 404);
     }
 
-    const aggregate = await aggregateLeagueScores(
+    const rawAggregate = await aggregateLeagueScores(
       leagueDirectory.filter((league) => league.id === code),
       fixtures,
     );
+    const fixtureMap = new Map(
+      fixtures.map((fixture) => [
+        fixture.id,
+        normalizeFixture(fixture),
+      ]),
+    );
+    const aggregate = {
+      ...rawAggregate,
+      degraded: rawAggregate.degraded || identity.degraded,
+      liveMatches: enrichScoreItems(rawAggregate.liveMatches, fixtureMap).map(
+        (item) => ({
+          ...item,
+          league: withIdentityLeagueSummary(item.league, identity.directory),
+          homeTeam: {
+            ...item.homeTeam,
+            badgeUrl:
+              item.homeTeam.badgeUrl ??
+              resolveTeamBadgeForName(identity.directory, item.homeTeam.name),
+          },
+          awayTeam: {
+            ...item.awayTeam,
+            badgeUrl:
+              item.awayTeam.badgeUrl ??
+              resolveTeamBadgeForName(identity.directory, item.awayTeam.name),
+          },
+        }),
+      ),
+      finishedMatches: enrichScoreItems(
+        rawAggregate.finishedMatches,
+        fixtureMap,
+      ).map((item) => ({
+        ...item,
+        league: withIdentityLeagueSummary(item.league, identity.directory),
+        homeTeam: {
+          ...item.homeTeam,
+          badgeUrl:
+            item.homeTeam.badgeUrl ??
+            resolveTeamBadgeForName(identity.directory, item.homeTeam.name),
+        },
+        awayTeam: {
+          ...item.awayTeam,
+          badgeUrl:
+            item.awayTeam.badgeUrl ??
+            resolveTeamBadgeForName(identity.directory, item.awayTeam.name),
+        },
+      })),
+    };
 
     const league =
-      table ? normalizeLeagueSummaryFromTable(table) : aggregate.liveMatches[0]?.league ??
+      table
+        ? withIdentityLeagueSummary(
+            normalizeLeagueSummaryFromTable(table),
+            identity.directory,
+          )
+        : aggregate.liveMatches[0]?.league ??
       aggregate.finishedMatches[0]?.league ??
       {
         code,
         name:
           leagueDirectory.find((league) => league.id === code)?.name ?? code,
-        emblemUrl: null,
-        country: null,
+        emblemUrl: identity.directory.leaguesByCode[code]?.emblemUrl ?? null,
+        country: identity.directory.leaguesByCode[code]?.country ?? null,
       };
 
     return {

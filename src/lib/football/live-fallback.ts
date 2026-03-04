@@ -26,6 +26,9 @@ export function buildFallbackLiveMatches(
   fixtures: RawFootballMatch[],
   existingMatchIds: string[] = [],
   now = Date.now(),
+  options?: {
+    resolveTeamBadge?: (teamName: string) => string | null;
+  },
 ): LeagueScoreItem[] {
   const takenMatchIds = new Set(existingMatchIds.filter(Boolean));
 
@@ -46,30 +49,48 @@ export function buildFallbackLiveMatches(
 
       return left.date - right.date;
     })
-    .map((fixture) => ({
-      scoreMatchId: fixture.id,
-      sportsrcMatchId: fixture.id,
-      kickoffAt: new Date(fixture.date).toISOString(),
-      status: "LIVE" as const,
-      homeTeam: normalizeTeam(
+    .map((fixture) => {
+      const normalizedHome = normalizeTeam(
         fixture.teams.home,
         inferTeamName(fixture.title, "home"),
-      ),
-      awayTeam: normalizeTeam(
+      );
+      const normalizedAway = normalizeTeam(
         fixture.teams.away,
         inferTeamName(fixture.title, "away"),
-      ),
-      score: {
-        home: null,
-        away: null,
-        winner: null,
-      },
-      referee: null,
-      league: {
-        code: "LIVE",
-        name: "SportSRC Live Feed",
-        emblemUrl: null,
-        country: null,
-      },
-    }));
+      );
+
+      return {
+        scoreMatchId: fixture.id,
+        sportsrcMatchId: fixture.id,
+        kickoffAt: new Date(fixture.date).toISOString(),
+        status: "LIVE" as const,
+        tournamentImageUrl: fixture.poster || null,
+        homeTeam: {
+          ...normalizedHome,
+          badgeUrl:
+            normalizedHome.badgeUrl ??
+            options?.resolveTeamBadge?.(normalizedHome.name) ??
+            null,
+        },
+        awayTeam: {
+          ...normalizedAway,
+          badgeUrl:
+            normalizedAway.badgeUrl ??
+            options?.resolveTeamBadge?.(normalizedAway.name) ??
+            null,
+        },
+        score: {
+          home: null,
+          away: null,
+          winner: null,
+        },
+        referee: null,
+        league: {
+          code: "LIVE",
+          name: "SportSRC Live Feed",
+          emblemUrl: null,
+          country: null,
+        },
+      };
+    });
 }

@@ -17,10 +17,10 @@ export function MatchGrid({
   return (
     <section className="space-y-5">
       <div>
-        <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
           {eyebrow}
         </p>
-        <h2 className="mt-2 font-display text-4xl text-[var(--paper)]">
+        <h2 className="mt-2 text-3xl font-semibold text-[var(--paper)]">
           {title}
         </h2>
       </div>

@@ -40,7 +40,7 @@ export function StreamPlayer({ match }: { match: MatchDetail }) {
       />
 
       {selectedSource ? (
-        <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-black">
+        <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--soft-shadow)]">
           <iframe
             title={`${match.title} stream`}
             src={selectedSource.embedUrl}
@@ -50,7 +50,7 @@ export function StreamPlayer({ match }: { match: MatchDetail }) {
           />
         </div>
       ) : (
-        <div className="rounded-[2rem] border border-dashed border-white/10 bg-black/10 p-8 text-sm text-[var(--muted)]">
+        <div className="rounded-3xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-8 text-sm text-[var(--muted)]">
           No stream sources are published for this match right now. Keep this page
           open and retry once SportSRC refreshes its detail feed.
         </div>

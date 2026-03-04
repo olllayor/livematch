@@ -8,16 +8,17 @@ export function AdSlot({ slotId }: { slotId: string }) {
   }
 
   return (
-    <aside className="rounded-[2rem] border border-white/10 bg-[rgba(249,242,228,0.06)] p-5 text-sm shadow-[0_24px_60px_rgba(0,0,0,0.22)]">
+    <aside className="rounded-3xl border border-[var(--border)] bg-[var(--surface-muted)] p-5 text-sm">
       <div className="mb-3 flex items-center justify-between gap-4">
-        <span className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
-          {slot.label}
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+          Partner slot
         </span>
-        <span className="rounded-full border border-[var(--line)] px-3 py-1 text-[10px] uppercase tracking-[0.32em] text-[var(--signal)]">
+        <span className="rounded-full border border-[var(--border)] px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-[var(--muted-ink)]">
           Reserved
         </span>
       </div>
-      <p className="font-medium leading-6 text-[var(--paper)]">{slot.copy}</p>
+      <p className="text-sm font-semibold text-[var(--paper)]">{slot.label}</p>
+      <p className="mt-2 leading-6 text-[var(--muted)]">{slot.copy}</p>
     </aside>
   );
 }

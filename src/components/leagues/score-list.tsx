@@ -1,6 +1,9 @@
 import { format } from "date-fns";
 import Link from "next/link";
 
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { StatusChip } from "@/components/ui/status-chip";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import type { LeagueScoreItem } from "@/lib/football/types";
 
 export function ScoreList({
@@ -16,69 +19,84 @@ export function ScoreList({
     <section className="space-y-4">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
             Matchday Pulse
           </p>
-          <h2 className="mt-2 font-display text-4xl text-[var(--paper)]">
-            {title}
-          </h2>
+          <h2 className="mt-2 text-3xl font-semibold text-[var(--paper)]">{title}</h2>
         </div>
-        <span className="text-xs uppercase tracking-[0.28em] text-[var(--signal)]">
+        <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
           {items.length} fixtures
         </span>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-[2rem] border border-dashed border-white/12 p-6 text-sm text-[var(--muted)]">
-          {emptyLabel}
-        </div>
+        <SurfaceCard>
+          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-6 text-sm text-[var(--muted)]">
+            {emptyLabel}
+          </div>
+        </SurfaceCard>
       ) : (
         <div className="space-y-3">
           {items.map((item) => {
             const content = (
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-[0.28em] text-[var(--muted)]">
-                      {item.league.name}
-                    </p>
-                    <h3 className="mt-2 text-xl font-semibold text-[var(--paper)]">
-                      {item.homeTeam.name}
-                      <span className="mx-2 text-[var(--signal)]">vs</span>
-                      {item.awayTeam.name}
-                    </h3>
+              <SurfaceCard className="space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      {item.tournamentImageUrl ? (
+                        <img
+                          src={item.tournamentImageUrl}
+                          alt={`${item.league.name} image`}
+                          className="h-8 w-8 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] object-cover"
+                          loading="lazy"
+                        />
+                      ) : null}
+                      <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                        {item.league.name}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <EntityAvatar
+                        name={item.homeTeam.name}
+                        imageUrl={item.homeTeam.badgeUrl}
+                        size="sm"
+                        alt={`${item.homeTeam.name} crest`}
+                      />
+                      <EntityAvatar
+                        name={item.awayTeam.name}
+                        imageUrl={item.awayTeam.badgeUrl}
+                        size="sm"
+                        alt={`${item.awayTeam.name} crest`}
+                      />
+                      <h3 className="text-lg font-semibold text-[var(--paper)]">
+                        {item.homeTeam.name}
+                        <span className="mx-2 text-[var(--muted)]">vs</span>
+                        {item.awayTeam.name}
+                      </h3>
+                    </div>
                   </div>
-                  <div className="rounded-full border border-[var(--line)] px-3 py-1 text-[10px] uppercase tracking-[0.28em] text-[var(--paper)]">
-                    {item.status}
-                  </div>
+                  <StatusChip status={item.status} />
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm text-[var(--muted)]">
-                  <span>
-                    {format(new Date(item.kickoffAt), "EEE, MMM d · HH:mm")}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--muted-ink)]">
+                  <span>{format(new Date(item.kickoffAt), "EEE, MMM d · HH:mm")}</span>
                   <span className="font-semibold text-[var(--paper)]">
                     {item.score.home ?? "–"} : {item.score.away ?? "–"}
                   </span>
                   <span>{item.referee ?? "Referee TBC"}</span>
                 </div>
-              </>
+              </SurfaceCard>
             );
-
-            const className =
-              "block rounded-[1.75rem] border border-white/10 bg-[rgba(15,23,21,0.62)] p-5 transition hover:border-[var(--signal)]";
 
             return item.sportsrcMatchId ? (
               <Link
                 key={item.scoreMatchId}
                 href={`/football/match/${item.sportsrcMatchId}`}
-                className={className}
+                className="block rounded-3xl focus-visible:ring-0"
               >
                 {content}
               </Link>
             ) : (
-              <div key={item.scoreMatchId} className={className}>
-                {content}
-              </div>
+              <div key={item.scoreMatchId}>{content}</div>
             );
           })}
         </div>

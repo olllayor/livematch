@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import type { EnrichedMatchCard } from "@/lib/football/types";
 
 export function FixtureSearch({ fixtures }: { fixtures: EnrichedMatchCard[] }) {
@@ -26,33 +28,45 @@ export function FixtureSearch({ fixtures }: { fixtures: EnrichedMatchCard[] }) {
   }, [fixtures, query]);
 
   return (
-    <section className="rounded-[2rem] border border-white/10 bg-[rgba(249,242,228,0.05)] p-5">
-      <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+    <SurfaceCard className="space-y-4">
+      <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
         Local fixture search
       </p>
-      <h2 className="mt-2 font-display text-3xl text-[var(--paper)]">
+      <h2 className="text-2xl font-semibold text-[var(--paper)]">
         Find the next match page fast
       </h2>
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search club or fixture"
-        className="mt-4 w-full rounded-full border border-white/12 bg-black/10 px-4 py-3 text-sm text-[var(--paper)] outline-none transition placeholder:text-[var(--muted)] focus:border-[var(--signal)]"
+        className="min-h-11 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--paper)] placeholder:text-[var(--muted)]"
       />
-      <div className="mt-4 space-y-2">
+      <div className="space-y-2">
         {results.map((fixture) => (
           <Link
             key={fixture.matchId}
             href={`/football/match/${fixture.matchId}`}
-            className="flex items-center justify-between gap-3 rounded-2xl border border-white/8 px-4 py-3 transition hover:border-[var(--signal)]"
+            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 hover:border-[var(--accent-border)]"
           >
-            <span className="font-medium text-[var(--paper)]">{fixture.title}</span>
-            <span className="text-[10px] uppercase tracking-[0.28em] text-[var(--muted)]">
-              {fixture.status}
+            <span className="flex items-center gap-2">
+              <EntityAvatar
+                name={fixture.teams.home.name}
+                imageUrl={fixture.teams.home.badgeUrl}
+                size="sm"
+              />
+              <EntityAvatar
+                name={fixture.teams.away.name}
+                imageUrl={fixture.teams.away.badgeUrl}
+                size="sm"
+              />
+              <span className="font-medium text-[var(--paper)]">{fixture.title}</span>
+            </span>
+            <span className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+              {fixture.status.toLowerCase()}
             </span>
           </Link>
         ))}
       </div>
-    </section>
+    </SurfaceCard>
   );
 }

@@ -10,13 +10,14 @@ const items: LeagueScoreItem[] = [
     sportsrcMatchId: "fixture-1",
     kickoffAt: "2026-03-04T12:00:00Z",
     status: "LIVE",
+    tournamentImageUrl: "https://example.com/pl.png",
     homeTeam: {
       name: "Arsenal",
-      badgeUrl: null,
+      badgeUrl: "https://example.com/arsenal.png",
     },
     awayTeam: {
       name: "Chelsea",
-      badgeUrl: null,
+      badgeUrl: "https://example.com/chelsea.png",
     },
     score: {
       home: 2,
@@ -36,6 +37,7 @@ const items: LeagueScoreItem[] = [
     sportsrcMatchId: null,
     kickoffAt: "2026-03-04T15:00:00Z",
     status: "FINISHED",
+    tournamentImageUrl: null,
     homeTeam: {
       name: "Roma",
       badgeUrl: null,
@@ -74,5 +76,7 @@ describe("ScoreList", () => {
       "/football/match/fixture-1",
     );
     expect(screen.queryByRole("link", { name: /roma/i })).not.toBeInTheDocument();
+    expect(screen.getByAltText(/premier league image/i)).toBeInTheDocument();
+    expect(screen.getByAltText(/arsenal crest/i)).toBeInTheDocument();
   });
 });

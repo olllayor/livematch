@@ -24,10 +24,10 @@ export function SourceSelector({
             key={`${source.id}-${source.streamNo}`}
             type="button"
             onClick={() => onSelect(source)}
-            className={`rounded-full border px-4 py-2 text-xs uppercase tracking-[0.28em] transition ${
+            className={`min-h-11 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] ${
               active
-                ? "border-[var(--signal)] bg-[var(--signal)] text-[var(--ink)]"
-                : "border-white/10 bg-black/10 text-[var(--paper)] hover:border-[var(--signal)]"
+                ? "border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-fg)]"
+                : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted-ink)] hover:border-[var(--accent-border)] hover:text-[var(--accent-fg)]"
             }`}
           >
             {source.provider} #{source.streamNo}

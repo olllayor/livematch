@@ -5,6 +5,7 @@ import { AdSlot } from "@/components/ads/ad-slot";
 import { LeagueScoresPanel } from "@/components/leagues/league-scores-panel";
 import { LeagueTable } from "@/components/leagues/league-table";
 import { AffiliateCTA } from "@/components/monetization/affiliate-cta";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import {
   getFootballLeagueScoresPayload,
   getFootballLeagueTablePayload,
@@ -48,24 +49,20 @@ export default async function FootballLeaguePage({ params }: LeaguePageProps) {
 
     return (
       <div className="space-y-8">
-        <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <div className="rounded-[2.5rem] border border-white/10 bg-[linear-gradient(135deg,rgba(249,242,228,0.08),rgba(15,23,21,0.92))] p-6">
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--signal)]">
+        <section>
+          <SurfaceCard>
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
               League desk
             </p>
-            <h1 className="mt-4 font-display text-5xl text-[var(--paper)] md:text-6xl">
+            <h1 className="mt-4 text-4xl font-semibold text-[var(--paper)] md:text-5xl">
               {table.data.league.name}
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--muted)]">
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--muted-ink)]">
               Season {table.data.season.label}. Matchday{" "}
               {table.data.season.currentMatchday ?? "TBC"}. Tables stay on a slower
               cache than live score feeds to keep fan-out controlled.
             </p>
-          </div>
-          <div className="space-y-6">
-            <AffiliateCTA cardId="kit-store" />
-            <AdSlot slotId="league-footer" />
-          </div>
+          </SurfaceCard>
         </section>
 
         <LeagueTable table={table.data} />
@@ -74,6 +71,11 @@ export default async function FootballLeaguePage({ params }: LeaguePageProps) {
           initialData={scores.data}
           initialMeta={scores.meta}
         />
+
+        <section className="grid gap-5 md:grid-cols-2">
+          <AffiliateCTA cardId="kit-store" />
+          <AdSlot slotId="league-footer" />
+        </section>
       </div>
     );
   } catch (error) {

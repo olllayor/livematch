@@ -9,7 +9,10 @@ import { ScoreList } from "@/components/leagues/score-list";
 import { MatchGrid } from "@/components/matches/match-grid";
 import { AffiliateCTA } from "@/components/monetization/affiliate-cta";
 import { FixtureSearch } from "@/components/search/fixture-search";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { StatusChip } from "@/components/ui/status-chip";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { fetchApi, unwrapApiResponse } from "@/lib/http/client";
 import type { ApiMeta } from "@/lib/http/api-response";
 import type { HomePayload } from "@/lib/football/types";
@@ -45,7 +48,7 @@ export function HomeDashboard({
   const featuredMatch = payload.featuredMatch;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-9">
       <StatusNotice
         stale={state.meta.stale}
         degraded={state.meta.degraded}
@@ -53,112 +56,125 @@ export function HomeDashboard({
       />
 
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <div className="overflow-hidden rounded-[2.6rem] border border-white/10 bg-[linear-gradient(135deg,rgba(249,242,228,0.09),rgba(15,23,21,0.96))] p-6 shadow-[0_35px_90px_rgba(0,0,0,0.25)] md:p-8">
-          <p className="text-[11px] uppercase tracking-[0.38em] text-[var(--signal)]">
-            Matchday Command Deck
+        <SurfaceCard className="space-y-5">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+            LiveMatch Home
           </p>
-          <h1 className="mt-4 max-w-4xl font-display text-5xl leading-none text-[var(--paper)] md:text-7xl">
-            Football streaming pages with live score context and league-wide pulse.
+          <h1 className="max-w-4xl text-4xl font-semibold leading-tight text-[var(--paper)] md:text-5xl">
+            Football streaming pages with live scores, tables, and fast match access.
           </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--muted)]">
-            LiveMatch Relay fronts SportSRC with a typed match desk: watch pages,
-            scoreboards, and league tables in one football-first surface.
+          <p className="max-w-2xl text-sm leading-7 text-[var(--muted-ink)]">
+            Clean football-first dashboard backed by SportSRC feeds and typed
+            server normalization.
           </p>
 
           {featuredMatch ? (
-            <div className="mt-8 rounded-[2rem] border border-white/10 bg-black/15 p-5">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-[11px] uppercase tracking-[0.32em] text-[var(--muted)]">
-                    Featured match hub
+                <div className="space-y-2">
+                  <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                    Featured match
                   </p>
-                  <h2 className="mt-3 font-display text-4xl text-[var(--paper)]">
+                  <h2 className="text-2xl font-semibold text-[var(--paper)]">
                     {featuredMatch.title}
                   </h2>
+                  <div className="flex items-center gap-2">
+                    <EntityAvatar
+                      name={featuredMatch.teams.home.name}
+                      imageUrl={featuredMatch.teams.home.badgeUrl}
+                      size="sm"
+                    />
+                    <EntityAvatar
+                      name={featuredMatch.teams.away.name}
+                      imageUrl={featuredMatch.teams.away.badgeUrl}
+                      size="sm"
+                    />
+                  </div>
                 </div>
-                <span className="rounded-full border border-[var(--line)] px-3 py-1 text-[10px] uppercase tracking-[0.3em] text-[var(--paper)]">
-                  {featuredMatch.status}
-                </span>
+                <StatusChip status={featuredMatch.status} />
               </div>
-              <div className="mt-5 flex flex-wrap gap-6 text-sm text-[var(--paper)]">
+              <div className="mt-4 flex flex-wrap gap-5 text-sm text-[var(--muted-ink)]">
                 <span>
                   {format(new Date(featuredMatch.kickoffAt), "EEE, MMM d · HH:mm")}
                 </span>
                 <span>
                   {featuredMatch.score
                     ? `${featuredMatch.score.home ?? "–"} : ${featuredMatch.score.away ?? "–"}`
-                    : "Awaiting score sync"}
+                    : "Awaiting score feed"}
                 </span>
                 <span>{featuredMatch.league?.name ?? "Football"}</span>
               </div>
               <Link
                 href={`/football/match/${featuredMatch.matchId}`}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-[var(--signal)] px-5 py-3 text-xs font-bold uppercase tracking-[0.28em] text-[var(--ink)]"
+                className="mt-5 inline-flex min-h-11 items-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-5 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--accent-fg)]"
               >
-                {featuredMatch.hasStream ? "Watch live" : "Open match page"} →
+                {featuredMatch.hasStream ? "Watch match" : "Open match page"}
               </Link>
             </div>
           ) : null}
-        </div>
+        </SurfaceCard>
 
-        <div className="space-y-6">
-          <FixtureSearch fixtures={payload.searchFixtures} />
-          <AdSlot slotId="scoreboard-top" />
-        </div>
+        <FixtureSearch fixtures={payload.searchFixtures} />
       </section>
 
-      <section id="league-index" className="rounded-[2rem] border border-white/10 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
-              League index
+      <section id="league-index">
+        <SurfaceCard className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+                League index
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold text-[var(--paper)]">
+                Follow the whole board
+              </h2>
+            </div>
+            <p className="max-w-lg text-sm leading-6 text-[var(--muted-ink)]">
+              Every supported football league has a dedicated table and score page.
             </p>
-            <h2 className="mt-2 font-display text-4xl text-[var(--paper)]">
-              Follow the whole board
-            </h2>
           </div>
-          <p className="max-w-lg text-sm leading-6 text-[var(--muted)]">
-            Every football league exposed by SportSRC gets its own standings and
-            score route in this MVP.
-          </p>
-        </div>
-        <div className="mt-5 flex flex-wrap gap-3">
-          {payload.leagues.map((league) => (
-            <Link
-              key={league.code}
-              href={`/football/league/${league.code}`}
-              className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.28em] text-[var(--paper)] transition hover:border-[var(--signal)]"
-            >
-              {league.name}
-            </Link>
-          ))}
-        </div>
+          <div className="flex flex-wrap gap-2">
+            {payload.leagues.map((league) => (
+              <Link
+                key={league.code}
+                href={`/football/league/${league.code}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)] hover:border-[var(--accent-border)] hover:text-[var(--accent-fg)]"
+              >
+                <EntityAvatar
+                  name={league.name}
+                  imageUrl={league.emblemUrl}
+                  size="sm"
+                />
+                {league.name}
+              </Link>
+            ))}
+          </div>
+        </SurfaceCard>
       </section>
 
       <ScoreList
         items={payload.liveMatches}
         title="Live now"
-        emptyLabel="No live matches are published right now. Upcoming match hubs stay available below."
+        emptyLabel="No live matches are published right now. Upcoming match hubs are available below."
       />
 
-      <div id="editorial-rail" className="grid gap-6 xl:grid-cols-[0.7fr_1.3fr]">
-        <div className="space-y-6">
-          <AffiliateCTA cardId="betting-tools" />
-          <AdSlot slotId="match-sidebar" />
-        </div>
-        <div className="space-y-10">
-          <MatchGrid
-            matches={payload.popularMatches}
-            eyebrow="Crowd pull"
-            title="Popular fixtures"
-          />
-          <MatchGrid
-            matches={payload.upcomingMatches}
-            eyebrow="Queue"
-            title="Upcoming watch pages"
-          />
-        </div>
+      <div className="space-y-10">
+        <MatchGrid
+          matches={payload.popularMatches}
+          eyebrow="Popular right now"
+          title="Popular fixtures"
+        />
+        <MatchGrid
+          matches={payload.upcomingMatches}
+          eyebrow="Up next"
+          title="Upcoming watch pages"
+        />
       </div>
+
+      <section id="editorial-rail" className="grid gap-5 md:grid-cols-3">
+        <AffiliateCTA cardId="betting-tools" />
+        <AffiliateCTA cardId="kit-store" />
+        <AdSlot slotId="scoreboard-top" />
+      </section>
     </div>
   );
 }

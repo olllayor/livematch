@@ -12,7 +12,7 @@ export function StatusNotice({
   }
 
   return (
-    <div className="rounded-[1.5rem] border border-[var(--line)] bg-[rgba(195,255,76,0.1)] px-4 py-3 text-sm text-[var(--paper)]">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--muted-ink)] shadow-[var(--soft-shadow)]">
       {errorMessage
         ? errorMessage
         : stale

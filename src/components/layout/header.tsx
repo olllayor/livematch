@@ -2,36 +2,36 @@ import Link from "next/link";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[rgba(11,16,16,0.8)] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--header-bg)] backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-6 px-4 py-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--signal)] text-sm font-black uppercase tracking-[0.25em] text-[var(--ink)]">
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-sm font-black uppercase tracking-[0.1em] text-[var(--signal)] shadow-[var(--soft-shadow)]">
             LM
           </span>
           <span className="flex flex-col">
-            <span className="font-display text-lg uppercase tracking-[0.12em] text-[var(--paper)]">
+            <span className="font-display text-lg text-[var(--paper)]">
               LiveMatch Relay
             </span>
-            <span className="text-[10px] uppercase tracking-[0.35em] text-[var(--muted)]">
+            <span className="text-[11px] tracking-[0.04em] text-[var(--muted)]">
               Football Stream Desk
             </span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-5 text-sm uppercase tracking-[0.18em] text-[var(--muted)] md:flex">
-          <Link href="/football" className="transition hover:text-[var(--paper)]">
+        <nav className="hidden items-center gap-5 text-sm text-[var(--muted)] md:flex">
+          <Link href="/football" className="rounded-full px-3 py-2 hover:bg-[var(--surface)] hover:text-[var(--paper)]">
             Home
           </Link>
           <Link
             href="/football/live"
-            className="transition hover:text-[var(--paper)]"
+            className="rounded-full px-3 py-2 hover:bg-[var(--surface)] hover:text-[var(--paper)]"
           >
             Live
           </Link>
-          <a href="#league-index" className="transition hover:text-[var(--paper)]">
+          <a href="#league-index" className="rounded-full px-3 py-2 hover:bg-[var(--surface)] hover:text-[var(--paper)]">
             Leagues
           </a>
-          <a href="#editorial-rail" className="transition hover:text-[var(--paper)]">
+          <a href="#editorial-rail" className="rounded-full px-3 py-2 hover:bg-[var(--surface)] hover:text-[var(--paper)]">
             Matchday Rail
           </a>
         </nav>

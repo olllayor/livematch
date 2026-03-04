@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { ScoreList } from "@/components/leagues/score-list";
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { StatusNotice } from "@/components/ui/status-notice";
 import { fetchApi, unwrapApiResponse } from "@/lib/http/client";
 import type { ApiMeta } from "@/lib/http/api-response";
@@ -46,25 +48,54 @@ export function LiveCenter({
         errorMessage={query.error instanceof Error ? query.error.message : null}
       />
 
-      <section className="rounded-[2.5rem] border border-white/10 bg-[linear-gradient(135deg,rgba(195,255,76,0.12),rgba(15,23,21,0.92))] p-7">
-        <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--signal)]">
+      <SurfaceCard className="space-y-4">
+        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
           Live control room
         </p>
-        <h1 className="mt-4 font-display text-5xl text-[var(--paper)] md:text-6xl">
-          All currently published football score feeds, one route, one refresh loop.
+        <h1 className="text-4xl font-semibold text-[var(--paper)] md:text-5xl">
+          Live football, one clear feed.
         </h1>
-        <div className="mt-6 flex flex-wrap gap-3">
+        {payload.featuredMatch ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
+              Featured right now
+            </p>
+            <Link
+              href={`/football/match/${payload.featuredMatch.matchId}`}
+              className="mt-2 inline-flex items-center gap-3 text-base font-semibold text-[var(--paper)]"
+            >
+              <EntityAvatar
+                name={payload.featuredMatch.teams.home.name}
+                imageUrl={payload.featuredMatch.teams.home.badgeUrl}
+                size="sm"
+              />
+              <EntityAvatar
+                name={payload.featuredMatch.teams.away.name}
+                imageUrl={payload.featuredMatch.teams.away.badgeUrl}
+                size="sm"
+              />
+              <span>{payload.featuredMatch.title}</span>
+            </Link>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
           {payload.leagues.map((league) => (
             <Link
               key={league.code}
               href={`/football/league/${league.code}`}
-              className="rounded-full border border-white/10 px-4 py-2 text-xs uppercase tracking-[0.28em] text-[var(--paper)] transition hover:border-[var(--signal)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)] hover:border-[var(--accent-border)] hover:text-[var(--accent-fg)]"
             >
+              <EntityAvatar
+                name={league.name}
+                imageUrl={league.emblemUrl}
+                size="sm"
+                alt={`${league.name} emblem`}
+              />
               {league.code}
             </Link>
           ))}
         </div>
-      </section>
+      </SurfaceCard>
 
       <ScoreList
         items={payload.liveMatches}

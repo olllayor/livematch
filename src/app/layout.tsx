@@ -41,13 +41,13 @@ export default function RootLayout({
         <QueryProvider>
           <div className="relative min-h-screen">
             <Header />
-            <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
               {children}
             </main>
-            <footer className="mx-auto mt-10 w-full max-w-7xl border-t border-white/10 px-4 py-8 text-sm text-[var(--muted)] sm:px-6 lg:px-8">
+            <footer className="mx-auto mt-12 w-full max-w-7xl border-t border-[var(--border)] px-4 py-8 text-sm text-[var(--muted)] sm:px-6 lg:px-8">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <p>LiveMatch Relay is a typed frontend for SportSRC-backed football discovery.</p>
-                <p className="font-mono text-xs uppercase tracking-[0.28em]">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em]">
                   No restreaming. Embed URLs stay vendor-hosted.
                 </p>
               </div>

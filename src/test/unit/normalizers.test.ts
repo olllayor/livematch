@@ -33,5 +33,6 @@ describe("normalizers", () => {
     expect(item.league.code).toBe("PL");
     expect(item.homeTeam.name.length).toBeGreaterThan(0);
     expect(item.score.home).not.toBeUndefined();
+    expect(item.tournamentImageUrl).toBe(item.league.emblemUrl);
   });
 });

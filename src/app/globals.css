@@ -1,17 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --obsidian: #0b1110;
-  --paper: #f6efdf;
-  --muted: #b1b4a6;
-  --signal: #c3ff4c;
-  --alert: #f55b4b;
-  --ink: #07100b;
-  --line: rgba(195, 255, 76, 0.22);
+  color-scheme: light;
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --paper: #0f172a;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --muted-ink: #475569;
+  --signal: #0f766e;
+  --alert: #dc2626;
+  --line: rgba(15, 23, 42, 0.14);
+  --border: rgba(15, 23, 42, 0.12);
+  --soft-shadow: 0 12px 28px rgba(15, 23, 42, 0.07);
+  --accent-bg: #ccfbf1;
+  --accent-border: #99f6e4;
+  --accent-fg: #0f766e;
+  --focus-ring: rgba(15, 118, 110, 0.22);
+  --header-bg: rgba(245, 247, 250, 0.9);
+  --body-bg: linear-gradient(180deg, #f7f9fc 0%, #f3f6fb 100%);
+  --body-overlay:
+    radial-gradient(circle at 12% 8%, rgba(15, 118, 110, 0.08), transparent 36%),
+    radial-gradient(circle at 88% 4%, rgba(14, 165, 233, 0.06), transparent 30%);
+  --status-live-bg: #ecfdf5;
+  --status-live-border: #a7f3d0;
+  --status-live-text: #047857;
+  --status-finished-bg: #f8fafc;
+  --status-finished-border: #cbd5e1;
+  --status-finished-text: #475569;
+  --status-upcoming-bg: #eff6ff;
+  --status-upcoming-border: #bfdbfe;
+  --status-upcoming-text: #1d4ed8;
+  --status-unknown-bg: #fffbeb;
+  --status-unknown-border: #fde68a;
+  --status-unknown-text: #b45309;
+  --obsidian: var(--bg);
 }
 
 @theme inline {
-  --color-background: var(--obsidian);
+  --color-background: var(--bg);
   --color-foreground: var(--paper);
   --font-sans: var(--font-bricolage);
   --font-mono: var(--font-plex-mono);
@@ -27,10 +55,7 @@ html {
 
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(195, 255, 76, 0.1), transparent 32%),
-    radial-gradient(circle at 80% 20%, rgba(245, 91, 75, 0.08), transparent 28%),
-    linear-gradient(180deg, #0b1110 0%, #0f1a18 100%);
+  background: var(--body-bg);
   color: var(--paper);
   font-family: var(--font-bricolage), sans-serif;
 }
@@ -40,11 +65,7 @@ body::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4), transparent 120%);
+  background: var(--body-overlay);
 }
 
 a {
@@ -53,10 +74,72 @@ a {
 }
 
 ::selection {
-  background: rgba(195, 255, 76, 0.35);
-  color: var(--paper);
+  background: rgba(15, 118, 110, 0.16);
+  color: var(--ink);
 }
 
 .font-display {
   font-family: var(--font-fraunces), serif;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-radius: 14px;
+}
+
+button,
+input,
+a {
+  transition: all 160ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --surface: #121b2b;
+    --surface-muted: #162235;
+    --paper: #e6edf7;
+    --ink: #e6edf7;
+    --muted: #94a3b8;
+    --muted-ink: #c2cedf;
+    --signal: #73e6dd;
+    --alert: #f87171;
+    --line: rgba(148, 163, 184, 0.24);
+    --border: rgba(148, 163, 184, 0.26);
+    --soft-shadow: 0 14px 30px rgba(2, 6, 23, 0.45);
+    --accent-bg: rgba(45, 212, 191, 0.14);
+    --accent-border: rgba(94, 234, 212, 0.44);
+    --accent-fg: #99f6e4;
+    --focus-ring: rgba(94, 234, 212, 0.35);
+    --header-bg: rgba(11, 18, 32, 0.82);
+    --body-bg: linear-gradient(180deg, #0b1220 0%, #0f1a2d 100%);
+    --body-overlay:
+      radial-gradient(circle at 12% 8%, rgba(45, 212, 191, 0.16), transparent 40%),
+      radial-gradient(circle at 88% 4%, rgba(56, 189, 248, 0.14), transparent 34%);
+    --status-live-bg: rgba(16, 185, 129, 0.14);
+    --status-live-border: rgba(52, 211, 153, 0.4);
+    --status-live-text: #86efac;
+    --status-finished-bg: rgba(148, 163, 184, 0.14);
+    --status-finished-border: rgba(148, 163, 184, 0.36);
+    --status-finished-text: #cbd5e1;
+    --status-upcoming-bg: rgba(59, 130, 246, 0.16);
+    --status-upcoming-border: rgba(96, 165, 250, 0.42);
+    --status-upcoming-text: #bfdbfe;
+    --status-unknown-bg: rgba(245, 158, 11, 0.16);
+    --status-unknown-border: rgba(251, 191, 36, 0.38);
+    --status-unknown-text: #fcd34d;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,19 +1,19 @@
+import { EntityAvatar } from "@/components/ui/entity-avatar";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import type { LeagueTablePayload } from "@/lib/football/types";
 
 export function LeagueTable({ table }: { table: LeagueTablePayload }) {
   return (
-    <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-[rgba(14,22,20,0.82)]">
-      <div className="border-b border-white/10 px-5 py-4">
-        <p className="text-[11px] uppercase tracking-[0.34em] text-[var(--muted)]">
+    <SurfaceCard className="overflow-hidden p-0">
+      <div className="border-b border-[var(--border)] px-5 py-4">
+        <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
           Standings
         </p>
-        <h2 className="mt-2 font-display text-4xl text-[var(--paper)]">
-          {table.league.name}
-        </h2>
+        <h2 className="mt-2 text-3xl font-semibold text-[var(--paper)]">{table.league.name}</h2>
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full border-collapse text-left text-sm">
-          <thead className="bg-black/10 text-[10px] uppercase tracking-[0.28em] text-[var(--muted)]">
+          <thead className="bg-[var(--surface-muted)] text-[11px] uppercase tracking-[0.08em] text-[var(--muted)]">
             <tr>
               <th className="px-4 py-3">Pos</th>
               <th className="px-4 py-3">Club</th>
@@ -29,15 +29,23 @@ export function LeagueTable({ table }: { table: LeagueTablePayload }) {
             {table.rows.map((row) => (
               <tr
                 key={`${row.position}-${row.teamCode}`}
-                className="border-t border-white/6 text-[var(--paper)]"
+                className="border-t border-[var(--border)] text-[var(--paper)]"
               >
                 <td className="px-4 py-3 font-semibold">{row.position}</td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-col">
-                    <span className="font-medium">{row.teamName}</span>
-                    <span className="text-xs uppercase tracking-[0.24em] text-[var(--muted)]">
-                      {row.teamCode}
-                    </span>
+                  <div className="flex items-center gap-3">
+                    <EntityAvatar
+                      name={row.teamName}
+                      imageUrl={row.crestUrl}
+                      size="sm"
+                      alt={`${row.teamName} crest`}
+                    />
+                    <div className="flex flex-col">
+                      <span className="font-medium">{row.teamName}</span>
+                      <span className="text-xs uppercase tracking-[0.1em] text-[var(--muted)]">
+                        {row.teamCode}
+                      </span>
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3">{row.played}</td>
@@ -53,6 +61,6 @@ export function LeagueTable({ table }: { table: LeagueTablePayload }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </SurfaceCard>
   );
 }

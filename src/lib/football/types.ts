@@ -75,6 +75,7 @@ export type LeagueScoreItem = {
   sportsrcMatchId: string | null;
   kickoffAt: string;
   status: MatchStatus;
+  tournamentImageUrl: string | null;
   homeTeam: TeamSummary;
   awayTeam: TeamSummary;
   score: ScoreSummary;

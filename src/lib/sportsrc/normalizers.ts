@@ -219,12 +219,18 @@ export function normalizeLeagueTable(table: RawFootballTable): LeagueTablePayloa
 export function normalizeLeagueScoreItem(
   match: RawFootballScoreMatch,
   sportsrcMatchId: string | null,
+  options?: {
+    tournamentImageUrl?: string | null;
+  },
 ): LeagueScoreItem {
+  const league = normalizeLeagueSummaryFromScoreMatch(match);
+
   return {
     scoreMatchId: String(match.id),
     sportsrcMatchId,
     kickoffAt: match.utcDate,
     status: normalizeScoreStatus(match.status),
+    tournamentImageUrl: options?.tournamentImageUrl ?? league.emblemUrl ?? null,
     homeTeam: normalizeTeam(
       match.homeTeam,
       match.homeTeam.shortName ?? match.homeTeam.name ?? "Home side",
@@ -239,6 +245,6 @@ export function normalizeLeagueScoreItem(
       winner: null,
     },
     referee: match.referees[0]?.name ?? null,
-    league: normalizeLeagueSummaryFromScoreMatch(match),
+    league,
   };
 }
