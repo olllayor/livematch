@@ -46,6 +46,7 @@ export function LeagueScoresPanel({
       <StatusNotice
         stale={state.meta.stale}
         degraded={state.meta.degraded}
+        warnings={state.meta.warnings}
         errorMessage={query.error instanceof Error ? query.error.message : null}
       />
 

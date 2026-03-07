@@ -4,7 +4,11 @@ export type MatchStatus = "UPCOMING" | "LIVE" | "FINISHED" | "UNKNOWN";
 
 export type TeamSummary = {
   name: string;
+  shortName: string | null;
+  teamCode: string | null;
   badgeUrl: string | null;
+  sportsrcTeamId: number | null;
+  canonicalClubKey: string;
 };
 
 export type ScoreSummary = {
@@ -52,6 +56,7 @@ export type MatchDetail = EnrichedMatchCard & {
   sources: StreamSource[];
   selectedSource: StreamSource | null;
   disclaimer: string;
+  dataQualityWarning: string | null;
 };
 
 export type LeagueTableRow = {
@@ -60,6 +65,8 @@ export type LeagueTableRow = {
   teamShortName: string;
   teamCode: string;
   crestUrl: string | null;
+  sportsrcTeamId: number | null;
+  canonicalClubKey: string;
   played: number;
   won: number;
   draw: number;

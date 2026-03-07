@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AdSlot } from "@/components/ads/ad-slot";
+import { FavoriteCompetitionButton } from "@/components/favorites/favorite-competition-button";
 import { LeagueScoresPanel } from "@/components/leagues/league-scores-panel";
 import { LeagueTable } from "@/components/leagues/league-table";
 import { AffiliateCTA } from "@/components/monetization/affiliate-cta";
@@ -54,9 +55,12 @@ export default async function FootballLeaguePage({ params }: LeaguePageProps) {
             <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
               League desk
             </p>
-            <h1 className="mt-4 text-4xl font-semibold text-[var(--paper)] md:text-5xl">
-              {table.data.league.name}
-            </h1>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <h1 className="text-4xl font-semibold text-[var(--paper)] md:text-5xl">
+                {table.data.league.name}
+              </h1>
+              <FavoriteCompetitionButton league={table.data.league} />
+            </div>
             <p className="mt-4 max-w-2xl text-sm leading-7 text-[var(--muted-ink)]">
               Season {table.data.season.label}. Matchday{" "}
               {table.data.season.currentMatchday ?? "TBC"}. Tables stay on a slower

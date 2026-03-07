@@ -10,6 +10,7 @@ import type {
   TeamSummary,
 } from "@/lib/football/types";
 import { legalDisclaimer } from "@/lib/config/site";
+import { buildCanonicalClubKey } from "@/lib/favorites/keys";
 import type {
   RawFootballDetail,
   RawFootballMatch,
@@ -28,13 +29,22 @@ function inferTeamName(title: string, side: "home" | "away") {
 }
 
 export function normalizeTeam(team: {
+  id?: number | null;
   name?: string | null;
+  shortName?: string | null;
+  tla?: string | null;
   badge?: string | null;
   crest?: string | null;
 }, fallbackName: string): TeamSummary {
+  const resolvedName = team.name?.trim() || fallbackName;
+
   return {
-    name: team.name?.trim() || fallbackName,
+    name: resolvedName,
+    shortName: team.shortName?.trim() || null,
+    teamCode: team.tla?.trim() || null,
     badgeUrl: toOptionalUrl(team.badge ?? team.crest),
+    sportsrcTeamId: typeof team.id === "number" ? team.id : null,
+    canonicalClubKey: buildCanonicalClubKey(resolvedName),
   };
 }
 
@@ -179,6 +189,7 @@ export function normalizeMatchDetail(
     sources,
     selectedSource: sources[0] ?? null,
     disclaimer: legalDisclaimer,
+    dataQualityWarning: null,
   };
 }
 
@@ -203,6 +214,10 @@ export function normalizeLeagueTable(table: RawFootballTable): LeagueTablePayloa
         row.team.shortName ?? row.team.name ?? "Unknown club",
       teamCode: row.team.tla ?? "TBD",
       crestUrl: toOptionalUrl(row.team.crest),
+      sportsrcTeamId: row.team.id,
+      canonicalClubKey: buildCanonicalClubKey(
+        row.team.name ?? row.team.shortName ?? "Unknown club",
+      ),
       played: row.playedGames,
       won: row.won,
       draw: row.draw,

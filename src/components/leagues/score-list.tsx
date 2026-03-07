@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -6,6 +5,7 @@ import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import type { LeagueScoreItem } from "@/lib/football/types";
+import { formatMatchDate } from "@/lib/formatting/date";
 
 export function ScoreList({
   items,
@@ -71,16 +71,14 @@ export function ScoreList({
                         alt={`${item.awayTeam.name} crest`}
                       />
                       <h3 className="text-lg font-semibold text-[var(--paper)]">
-                        {item.homeTeam.name}
-                        <span className="mx-2 text-[var(--muted)]">vs</span>
-                        {item.awayTeam.name}
+                        {`${item.homeTeam.name} vs ${item.awayTeam.name}`}
                       </h3>
                     </div>
                   </div>
                   <StatusChip status={item.status} />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--muted-ink)]">
-                  <span>{format(new Date(item.kickoffAt), "EEE, MMM d · HH:mm")}</span>
+                  <span>{formatMatchDate(item.kickoffAt)}</span>
                   <span className="font-semibold text-[var(--paper)]">
                     {item.score.home ?? "–"} : {item.score.away ?? "–"}
                   </span>

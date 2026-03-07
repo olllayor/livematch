@@ -92,6 +92,7 @@ function buildItem(matchId: string, title: string): MultiviewMatchItem {
         embedUrl: `https://example.com/embed/${matchId}`,
       },
       disclaimer: "demo",
+      dataQualityWarning: null,
     },
     scoreContext: buildCandidate(matchId, title),
   };

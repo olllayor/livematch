@@ -1,3 +1,4 @@
+import { FavoriteClubButton } from "@/components/favorites/favorite-club-button";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import type { LeagueTablePayload } from "@/lib/football/types";
@@ -34,6 +35,18 @@ export function LeagueTable({ table }: { table: LeagueTablePayload }) {
                 <td className="px-4 py-3 font-semibold">{row.position}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
+                    <FavoriteClubButton
+                      team={{
+                        name: row.teamName,
+                        shortName: row.teamShortName,
+                        teamCode: row.teamCode,
+                        badgeUrl: row.crestUrl,
+                        sportsrcTeamId: row.sportsrcTeamId,
+                        canonicalClubKey: row.canonicalClubKey,
+                      }}
+                      competitionCode={table.league.code}
+                      className="h-9 w-9"
+                    />
                     <EntityAvatar
                       name={row.teamName}
                       imageUrl={row.crestUrl}

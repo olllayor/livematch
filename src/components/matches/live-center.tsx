@@ -1,16 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { CompetitionChipRow } from "@/components/favorites/competition-chip-row";
 import { ScoreList } from "@/components/leagues/score-list";
 import { MultiviewPanel } from "@/components/player/multiview-panel";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { StatusNotice } from "@/components/ui/status-notice";
+import { matchLeagueScoreItemAgainstFavorites } from "@/lib/favorites/matching";
+import { useFavorites } from "@/lib/favorites/selectors";
 import {
   createMultiviewSelectionState,
   getMultiviewCandidateMatchIds,
@@ -51,6 +54,8 @@ export function LiveCenter({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { snapshot } = useFavorites();
+  const [viewMode, setViewMode] = useState<"all" | "favorites">("all");
 
   const query = useQuery({
     queryKey: ["football-live"],
@@ -65,10 +70,19 @@ export function LiveCenter({
   const state = query.data;
   const payload = state.data;
   const searchParamsString = searchParams.toString();
+  const visibleLiveMatches = useMemo(
+    () =>
+      viewMode === "favorites"
+        ? payload.liveMatches.filter((match) =>
+            matchLeagueScoreItemAgainstFavorites(match, snapshot),
+          )
+        : payload.liveMatches,
+    [payload.liveMatches, snapshot, viewMode],
+  );
   const multiviewCandidates = useMemo(() => {
     const seen = new Set<string>();
 
-    return payload.liveMatches.filter((match) => {
+    return visibleLiveMatches.filter((match) => {
       const matchId = match.sportsrcMatchId;
 
       if (!matchId || seen.has(matchId)) {
@@ -78,10 +92,10 @@ export function LiveCenter({
       seen.add(matchId);
       return true;
     });
-  }, [payload.liveMatches]);
+  }, [visibleLiveMatches]);
   const candidateMatchIds = useMemo(
-    () => getMultiviewCandidateMatchIds(payload.liveMatches),
-    [payload.liveMatches],
+    () => getMultiviewCandidateMatchIds(visibleLiveMatches),
+    [visibleLiveMatches],
   );
   const routeState = useMemo(
     () =>
@@ -160,6 +174,7 @@ export function LiveCenter({
       <StatusNotice
         stale={state.meta.stale}
         degraded={state.meta.degraded}
+        warnings={state.meta.warnings}
         errorMessage={query.error instanceof Error ? query.error.message : null}
       />
 
@@ -217,23 +232,28 @@ export function LiveCenter({
             </Link>
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          {payload.leagues.map((league) => (
-            <Link
-              key={league.code}
-              href={`/football/league/${league.code}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)] hover:border-[var(--accent-border)] hover:text-[var(--accent-fg)]"
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("all")}
+              className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] ${viewMode === "all" ? "bg-[var(--surface)] text-[var(--paper)]" : "text-[var(--muted)]"}`}
             >
-              <EntityAvatar
-                name={league.name}
-                imageUrl={league.emblemUrl}
-                size="sm"
-                alt={`${league.name} emblem`}
-              />
-              {league.code}
-            </Link>
-          ))}
+              All matches
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("favorites")}
+              className={`rounded-full px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] ${viewMode === "favorites" ? "bg-[var(--surface)] text-[var(--paper)]" : "text-[var(--muted)]"}`}
+            >
+              Favorites only
+            </button>
+          </div>
+          <span className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
+            {visibleLiveMatches.length} visible
+          </span>
         </div>
+        <CompetitionChipRow leagues={payload.leagues} />
       </SurfaceCard>
 
       {routeState.enabled && currentSelection ? (
@@ -258,9 +278,13 @@ export function LiveCenter({
       ) : null}
 
       <ScoreList
-        items={payload.liveMatches}
+        items={visibleLiveMatches}
         title="Live matches"
-        emptyLabel="SportSRC is not currently reporting any live football score feeds."
+        emptyLabel={
+          viewMode === "favorites"
+            ? "No live matches involve your saved favorites right now."
+            : "SportSRC is not currently reporting any live football score feeds."
+        }
       />
     </div>
   );

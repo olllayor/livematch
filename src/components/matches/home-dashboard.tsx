@@ -1,30 +1,18 @@
-"use client";
-
-import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
 import Link from "next/link";
 
 import { AdSlot } from "@/components/ads/ad-slot";
-import { ScoreList } from "@/components/leagues/score-list";
+import { CompetitionChipRow } from "@/components/favorites/competition-chip-row";
+import { FavoritesPanel } from "@/components/favorites/favorites-panel";
 import { MatchGrid } from "@/components/matches/match-grid";
+import { HomeLiveScoreList } from "@/components/matches/home-live-score-list";
 import { AffiliateCTA } from "@/components/monetization/affiliate-cta";
 import { FixtureSearch } from "@/components/search/fixture-search";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusChip } from "@/components/ui/status-chip";
-import { StatusNotice } from "@/components/ui/status-notice";
 import { SurfaceCard } from "@/components/ui/surface-card";
-import { fetchApi, unwrapApiResponse } from "@/lib/http/client";
 import type { ApiMeta } from "@/lib/http/api-response";
 import type { HomePayload } from "@/lib/football/types";
-
-type QueryState<T> = {
-  data: T;
-  meta: ApiMeta;
-};
-
-async function fetchHomeState(): Promise<QueryState<HomePayload>> {
-  return unwrapApiResponse(await fetchApi<HomePayload>("/api/football/home"));
-}
+import { formatMatchDate } from "@/lib/formatting/date";
 
 export function HomeDashboard({
   initialData,
@@ -33,28 +21,11 @@ export function HomeDashboard({
   initialData: HomePayload;
   initialMeta: ApiMeta;
 }) {
-  const query = useQuery({
-    queryKey: ["football-home"],
-    queryFn: fetchHomeState,
-    initialData: {
-      data: initialData,
-      meta: initialMeta,
-    },
-    refetchInterval: 60_000,
-  });
-
-  const state = query.data;
-  const payload = state.data;
+  const payload = initialData;
   const featuredMatch = payload.featuredMatch;
 
   return (
     <div className="space-y-9">
-      <StatusNotice
-        stale={state.meta.stale}
-        degraded={state.meta.degraded}
-        errorMessage={query.error instanceof Error ? query.error.message : null}
-      />
-
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
         <SurfaceCard className="space-y-5">
           <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--muted)]">
@@ -94,9 +65,7 @@ export function HomeDashboard({
                 <StatusChip status={featuredMatch.status} />
               </div>
               <div className="mt-4 flex flex-wrap gap-5 text-sm text-[var(--muted-ink)]">
-                <span>
-                  {format(new Date(featuredMatch.kickoffAt), "EEE, MMM d · HH:mm")}
-                </span>
+                <span>{formatMatchDate(featuredMatch.kickoffAt)}</span>
                 <span>
                   {featuredMatch.score
                     ? `${featuredMatch.score.home ?? "–"} : ${featuredMatch.score.away ?? "–"}`
@@ -132,29 +101,15 @@ export function HomeDashboard({
               Every supported football league has a dedicated table and score page.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {payload.leagues.map((league) => (
-              <Link
-                key={league.code}
-                href={`/football/league/${league.code}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted-ink)] hover:border-[var(--accent-border)] hover:text-[var(--accent-fg)]"
-              >
-                <EntityAvatar
-                  name={league.name}
-                  imageUrl={league.emblemUrl}
-                  size="sm"
-                />
-                {league.name}
-              </Link>
-            ))}
-          </div>
+          <CompetitionChipRow leagues={payload.leagues} />
         </SurfaceCard>
       </section>
 
-      <ScoreList
-        items={payload.liveMatches}
-        title="Live now"
-        emptyLabel="No live matches are published right now. Upcoming match hubs are available below."
+      <FavoritesPanel initialLiveMatches={payload.liveMatches} />
+
+      <HomeLiveScoreList
+        initialItems={payload.liveMatches}
+        initialMeta={initialMeta}
       />
 
       <div className="space-y-10">

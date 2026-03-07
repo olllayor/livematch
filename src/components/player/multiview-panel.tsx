@@ -1,11 +1,11 @@
 "use client";
 
-import { format } from "date-fns";
 import { useMemo, useState } from "react";
 
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusChip } from "@/components/ui/status-chip";
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { formatMatchDate } from "@/lib/formatting/date";
 import { MAX_MULTIVIEW_MATCHES, MIN_MULTIVIEW_MATCHES } from "@/lib/football/multiview";
 import type {
   LeagueScoreItem,
@@ -159,7 +159,7 @@ function TileFrame({
               <span>{title}</span>
             </button>
             <div className="flex flex-wrap gap-2 text-xs text-[var(--muted-ink)]">
-              <span>{format(new Date(kickoffAt), "EEE, MMM d · HH:mm")}</span>
+              <span>{formatMatchDate(kickoffAt)}</span>
               <span>{scoreText}</span>
               {isMain ? (
                 <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-bg)] px-2 py-1 text-[var(--accent-fg)]">

@@ -78,5 +78,8 @@ describe("ScoreList", () => {
     expect(screen.queryByRole("link", { name: /roma/i })).not.toBeInTheDocument();
     expect(screen.getByAltText(/premier league image/i)).toBeInTheDocument();
     expect(screen.getByAltText(/arsenal crest/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Arsenal vs Chelsea" }),
+    ).toBeInTheDocument();
   });
 });

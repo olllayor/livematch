@@ -1,10 +1,10 @@
-import { format } from "date-fns";
 import Image from "next/image";
 import Link from "next/link";
 
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusChip } from "@/components/ui/status-chip";
 import type { EnrichedMatchCard } from "@/lib/football/types";
+import { formatMatchDate } from "@/lib/formatting/date";
 
 type MatchCardProps = {
   match: EnrichedMatchCard;
@@ -49,9 +49,7 @@ export function MatchCard({ match }: MatchCardProps) {
             />
           </div>
           <h3 className="text-xl font-semibold text-[var(--paper)]">
-            {match.teams.home.name}
-            <span className="mx-2 text-[var(--muted)]">vs</span>
-            {match.teams.away.name}
+            {`${match.teams.home.name} vs ${match.teams.away.name}`}
           </h3>
         </div>
         <StatusChip status={match.status} />
@@ -63,7 +61,7 @@ export function MatchCard({ match }: MatchCardProps) {
             Kickoff
           </span>
           <span className="mt-1 block font-medium">
-            {format(new Date(match.kickoffAt), "EEE, MMM d · HH:mm")}
+            {formatMatchDate(match.kickoffAt)}
           </span>
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">

@@ -49,6 +49,11 @@ html {
   scroll-behavior: smooth;
 }
 
+#league-index,
+#editorial-rail {
+  scroll-margin-top: 7rem;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -82,6 +87,29 @@ a {
   font-family: var(--font-fraunces), serif;
 }
 
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 60;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  padding: 0.75rem 1rem;
+  transform: translateY(-200%);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 :focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--focus-ring);
@@ -91,7 +119,14 @@ a {
 button,
 input,
 a {
-  transition: all 160ms ease;
+  touch-action: manipulation;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease,
+    opacity 160ms ease;
 }
 
 @media (prefers-color-scheme: dark) {

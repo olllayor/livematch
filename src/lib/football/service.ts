@@ -1,5 +1,6 @@
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
 import pLimit from "p-limit";
 
 import {
@@ -27,6 +28,10 @@ import {
   type IdentityDirectory,
 } from "@/lib/football/identity-directory";
 import { buildFallbackLiveMatches } from "@/lib/football/live-fallback";
+import {
+  assessFixtureQuality,
+  type FixtureQualityAssessment,
+} from "@/lib/football/quality";
 import type {
   EnrichedMatchCard,
   HomePayload,
@@ -38,22 +43,41 @@ import type {
   MatchPayload,
   MultiviewPayload,
 } from "@/lib/football/types";
-import { buildMeta, type ServiceResult } from "@/lib/http/api-response";
+import {
+  buildMeta,
+  type ApiMeta,
+  type ServiceResult,
+} from "@/lib/http/api-response";
+import { BoundedTtlCache } from "@/lib/http/bounded-cache";
 import { AppError, toAppError } from "@/lib/http/errors";
 
 type CacheEntry<T> = {
   data: T;
-  upstreamLastUpdated?: string;
-  updatedAt: string;
+  meta: Partial<ApiMeta>;
 };
 
-const memoryCache = new Map<string, CacheEntry<unknown>>();
+const FALLBACK_CACHE_TTL_MS = 10 * 60 * 1000;
+const CORE_SNAPSHOT_TTL_MS = 60_000;
+
+const fallbackCache = new BoundedTtlCache<CacheEntry<unknown>>(
+  100,
+  FALLBACK_CACHE_TTL_MS,
+);
 
 type LoaderResult<T> = {
   data: T;
-  degraded?: boolean;
-  upstreamLastUpdated?: string;
+  meta?: Partial<ApiMeta>;
 };
+
+function buildFilteredFixtureWarnings(filteredFixtures: number) {
+  if (filteredFixtures === 0) {
+    return undefined;
+  }
+
+  return [
+    `Filtered ${filteredFixtures} low-confidence fixture${filteredFixtures === 1 ? "" : "s"} from discovery surfaces.`,
+  ];
+}
 
 async function withMemoryFallback<T>(
   key: string,
@@ -61,21 +85,15 @@ async function withMemoryFallback<T>(
 ): Promise<ServiceResult<T>> {
   try {
     const result = await loader();
-    const updatedAt = new Date().toISOString();
 
-    memoryCache.set(key, {
+    fallbackCache.set(key, {
       data: result.data,
-      upstreamLastUpdated: result.upstreamLastUpdated,
-      updatedAt,
+      meta: result.meta ?? {},
     });
 
     return {
       data: result.data,
-      meta: buildMeta({
-        degraded: result.degraded ?? false,
-        stale: false,
-        upstreamLastUpdated: result.upstreamLastUpdated,
-      }),
+      meta: buildMeta(result.meta),
     };
   } catch (error) {
     const appError = toAppError(error);
@@ -84,18 +102,28 @@ async function withMemoryFallback<T>(
       throw appError;
     }
 
-    const cached = memoryCache.get(key) as CacheEntry<T> | undefined;
+    const cached = fallbackCache.get(key) as CacheEntry<T> | null;
 
     if (!cached) {
       throw appError;
     }
 
+    Sentry.addBreadcrumb({
+      category: "service-cache",
+      level: "warning",
+      message: `Serving stale cached response for ${key}.`,
+      data: {
+        key,
+        errorCode: appError.code,
+      },
+    });
+
     return {
       data: cached.data,
       meta: buildMeta({
+        ...cached.meta,
         stale: true,
         degraded: true,
-        upstreamLastUpdated: cached.upstreamLastUpdated,
       }),
     };
   }
@@ -258,16 +286,61 @@ function buildFixtureScoreMap(
   return scoreMap;
 }
 
-async function getCoreFootballSnapshot() {
+type CoreSnapshot = {
+  leagues: LeagueSummary[];
+  fixtures: Awaited<ReturnType<typeof getFootballMatches>>;
+  allEnrichedFixtures: EnrichedMatchCard[];
+  enrichedFixtures: EnrichedMatchCard[];
+  aggregate: {
+    degraded: boolean;
+    upstreamLastUpdated?: string;
+    liveMatches: LeagueScoreItem[];
+    finishedMatches: LeagueScoreItem[];
+  };
+  liveMatches: LeagueScoreItem[];
+  fixtureQualityById: Map<string, FixtureQualityAssessment>;
+  filteredFixtures: number;
+  warnings?: string[];
+};
+
+let coreSnapshotValue: {
+  snapshot: CoreSnapshot;
+  expiresAt: number;
+} | null = null;
+
+let coreSnapshotPromise: Promise<CoreSnapshot> | null = null;
+
+async function loadCoreFootballSnapshot(): Promise<CoreSnapshot> {
   const [leagues, fixtures] = await Promise.all([
     getFootballLeagues(),
     getFootballMatches(),
   ]);
 
-  const identity = await getIdentityDirectory(leagues);
-  const aggregateRaw = await aggregateLeagueScores(leagues, fixtures);
+  const fixtureQualityById = new Map(
+    fixtures.map((fixture) => [fixture.id, assessFixtureQuality(fixture)]),
+  );
+  const visibleFixtures = fixtures.filter(
+    (fixture) => !fixtureQualityById.get(fixture.id)?.isLowConfidence,
+  );
+  const filteredFixtures = fixtures.length - visibleFixtures.length;
+  const warnings = buildFilteredFixtureWarnings(filteredFixtures);
 
-  const normalizedFixtures = fixtures.map((fixture) => normalizeFixture(fixture));
+  if (filteredFixtures > 0) {
+    Sentry.setTag("livematch.filtered_fixtures", String(filteredFixtures));
+    Sentry.addBreadcrumb({
+      category: "fixture-quality",
+      level: "info",
+      message: `Filtered ${filteredFixtures} low-confidence fixtures.`,
+      data: {
+        filteredFixtures,
+      },
+    });
+  }
+
+  const identity = await getIdentityDirectory(leagues);
+  const aggregateRaw = await aggregateLeagueScores(leagues, visibleFixtures);
+
+  const normalizedFixtures = visibleFixtures.map((fixture) => normalizeFixture(fixture));
   const normalizedFixtureMap = new Map(
     normalizedFixtures.map((fixture) => [fixture.matchId, fixture]),
   );
@@ -299,7 +372,7 @@ async function getCoreFootballSnapshot() {
               resolveTeamBadgeForName(identity.directory, item.awayTeam.name),
           },
         }))
-      : buildFallbackLiveMatches(fixtures, [], Date.now(), {
+      : buildFallbackLiveMatches(visibleFixtures, [], Date.now(), {
           resolveTeamBadge: (teamName) =>
             resolveTeamBadgeForName(identity.directory, teamName),
         }).map((item) => ({
@@ -310,12 +383,24 @@ async function getCoreFootballSnapshot() {
           ),
         }));
 
+  if (aggregate.liveMatches.length === 0 && liveMatches.length > 0) {
+    Sentry.setTag("livematch.live_source", "fallback");
+    Sentry.addBreadcrumb({
+      category: "live-fallback",
+      level: "warning",
+      message: "Using fixture-based fallback live matches.",
+      data: {
+        matches: liveMatches.length,
+      },
+    });
+  }
+
   const scoreMap = buildFixtureScoreMap(
     liveMatches,
     aggregate.finishedMatches,
   );
 
-  const enrichedFixtures = fixtures.map((fixture) => {
+  const allEnrichedFixtures = fixtures.map((fixture) => {
     const scoreContext = scoreMap.get(fixture.id);
 
     return normalizeFixture(fixture, {
@@ -328,6 +413,10 @@ async function getCoreFootballSnapshot() {
       status: scoreContext?.status,
     });
   }).map((fixture) => backfillFixtureTeamBadges(fixture, identity.directory));
+
+  const enrichedFixtures = allEnrichedFixtures.filter(
+    (fixture) => !fixtureQualityById.get(fixture.matchId)?.isLowConfidence,
+  );
 
   const enrichedFixtureMap = new Map(
     enrichedFixtures.map((fixture) => [fixture.matchId, fixture]),
@@ -365,7 +454,11 @@ async function getCoreFootballSnapshot() {
   return {
     leagues: normalizeLeagueDirectory(leagues, identity.directory),
     fixtures,
+    allEnrichedFixtures,
     enrichedFixtures,
+    fixtureQualityById,
+    filteredFixtures,
+    warnings,
     aggregate: {
       ...aggregate,
       liveMatches: finalizedLiveMatches,
@@ -373,6 +466,32 @@ async function getCoreFootballSnapshot() {
     },
     liveMatches: finalizedLiveMatches,
   };
+}
+
+async function getCoreFootballSnapshot() {
+  if (coreSnapshotValue && coreSnapshotValue.expiresAt > Date.now()) {
+    return coreSnapshotValue.snapshot;
+  }
+
+  if (coreSnapshotPromise) {
+    return coreSnapshotPromise;
+  }
+
+  coreSnapshotPromise = loadCoreFootballSnapshot()
+    .then((snapshot) => {
+      coreSnapshotValue = {
+        snapshot,
+        expiresAt: Date.now() + CORE_SNAPSHOT_TTL_MS,
+      };
+      coreSnapshotPromise = null;
+      return snapshot;
+    })
+    .catch((error) => {
+      coreSnapshotPromise = null;
+      throw error;
+    });
+
+  return coreSnapshotPromise;
 }
 
 function withIdentityLeagueSummary(
@@ -400,8 +519,6 @@ export async function getFootballHomePayload(): Promise<ServiceResult<HomePayloa
     const featuredMatch = await hydrateStreamAvailability(featuredCandidate);
 
     return {
-      degraded: snapshot.aggregate.degraded,
-      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
       data: {
         featuredMatch,
         liveMatches: snapshot.liveMatches.slice(0, 14),
@@ -424,6 +541,12 @@ export async function getFootballHomePayload(): Promise<ServiceResult<HomePayloa
         leagues: snapshot.leagues,
         searchFixtures: snapshot.enrichedFixtures.slice(0, 80),
       },
+      meta: {
+        degraded: snapshot.aggregate.degraded,
+        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+        filteredFixtures: snapshot.filteredFixtures,
+        warnings: snapshot.warnings,
+      },
     };
   });
 }
@@ -436,12 +559,16 @@ export async function getFootballLivePayload(): Promise<ServiceResult<LivePayloa
       null;
 
     return {
-      degraded: snapshot.aggregate.degraded,
-      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
       data: {
         featuredMatch: await hydrateStreamAvailability(featuredCandidate),
         liveMatches: snapshot.liveMatches,
         leagues: snapshot.leagues,
+      },
+      meta: {
+        degraded: snapshot.aggregate.degraded,
+        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+        filteredFixtures: snapshot.filteredFixtures,
+        warnings: snapshot.warnings,
       },
     };
   });
@@ -454,9 +581,13 @@ export async function getFootballFixturesPayload(): Promise<
     const snapshot = await getCoreFootballSnapshot();
 
     return {
-      degraded: snapshot.aggregate.degraded,
-      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
       data: snapshot.enrichedFixtures,
+      meta: {
+        degraded: snapshot.aggregate.degraded,
+        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+        filteredFixtures: snapshot.filteredFixtures,
+        warnings: snapshot.warnings,
+      },
     };
   });
 }
@@ -470,8 +601,10 @@ export async function getFootballLeaguesPayload(): Promise<
     const leagues = normalizeLeagueDirectory(leagueDirectory, identity.directory);
 
     return {
-      degraded: identity.degraded,
       data: leagues,
+      meta: {
+        degraded: identity.degraded,
+      },
     };
   });
 }
@@ -497,8 +630,13 @@ export async function getFootballMatchPayload(
       score: scoreContext?.score ?? null,
       status: scoreContext?.status,
     });
-    const fixtureContext = findFixtureById(snapshot.enrichedFixtures, matchId);
-    const matchWithIdentity = withFixtureIdentity(match, fixtureContext);
+    const fixtureContext = findFixtureById(snapshot.allEnrichedFixtures, matchId);
+    const matchWithIdentity = {
+      ...withFixtureIdentity(match, fixtureContext),
+      dataQualityWarning:
+        snapshot.fixtureQualityById.get(matchId)?.warning ??
+        assessFixtureQuality(detail).warning,
+    };
 
     const relatedMatches = snapshot.enrichedFixtures
       .filter((fixture) => fixture.matchId !== matchId)
@@ -514,12 +652,16 @@ export async function getFootballMatchPayload(
       .slice(0, 6);
 
     return {
-      degraded: snapshot.aggregate.degraded,
-      upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
       data: {
         match: matchWithIdentity,
         scoreContext,
         relatedMatches,
+      },
+      meta: {
+        degraded: snapshot.aggregate.degraded,
+        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+        filteredFixtures: snapshot.filteredFixtures,
+        warnings: snapshot.warnings,
       },
     };
   });
@@ -537,11 +679,15 @@ export async function getFootballMultiviewPayload(
 
       if (sanitizedMatchIds.length === 0) {
         return {
-          degraded: snapshot.aggregate.degraded,
-          upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
           data: {
             items: [],
             unavailable: [],
+          },
+          meta: {
+            degraded: snapshot.aggregate.degraded,
+            upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+            filteredFixtures: snapshot.filteredFixtures,
+            warnings: snapshot.warnings,
           },
         };
       }
@@ -605,10 +751,15 @@ export async function getFootballMultiviewPayload(
           });
 
           return {
-            match: withFixtureIdentity(
-              normalized,
-              findFixtureById(snapshot.enrichedFixtures, item.matchId),
-            ),
+            match: {
+              ...withFixtureIdentity(
+                normalized,
+                findFixtureById(snapshot.allEnrichedFixtures, item.matchId),
+              ),
+              dataQualityWarning:
+                snapshot.fixtureQualityById.get(item.matchId)?.warning ??
+                assessFixtureQuality(item.detail).warning,
+            },
             scoreContext,
           };
         });
@@ -627,11 +778,15 @@ export async function getFootballMultiviewPayload(
         }));
 
       return {
-        degraded: snapshot.aggregate.degraded || unavailable.length > 0,
-        upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
         data: {
           items,
           unavailable,
+        },
+        meta: {
+          degraded: snapshot.aggregate.degraded || unavailable.length > 0,
+          upstreamLastUpdated: snapshot.aggregate.upstreamLastUpdated ?? undefined,
+          filteredFixtures: snapshot.filteredFixtures,
+          warnings: snapshot.warnings,
         },
       };
     },
@@ -646,8 +801,10 @@ export async function getFootballLeagueTablePayload(
     const normalized = normalizeLeagueTable(table);
 
     return {
-      upstreamLastUpdated: normalized.lastUpdated ?? undefined,
       data: normalized,
+      meta: {
+        upstreamLastUpdated: normalized.lastUpdated ?? undefined,
+      },
     };
   });
 }
@@ -669,6 +826,14 @@ export async function getFootballLeagueScoresPayload(
       getFootballLeagues(),
     ]);
     const identity = await getIdentityDirectory(leagueDirectory);
+    const fixtureQualityById = new Map(
+      fixtures.map((fixture) => [fixture.id, assessFixtureQuality(fixture)]),
+    );
+    const visibleFixtures = fixtures.filter(
+      (fixture) => !fixtureQualityById.get(fixture.id)?.isLowConfidence,
+    );
+    const filteredFixtures = fixtures.length - visibleFixtures.length;
+    const warnings = buildFilteredFixtureWarnings(filteredFixtures);
 
     if (!table && !leagueDirectory.some((league) => league.id === code)) {
       throw new AppError("NOT_FOUND", `League ${code} was not found.`, 404);
@@ -676,10 +841,10 @@ export async function getFootballLeagueScoresPayload(
 
     const rawAggregate = await aggregateLeagueScores(
       leagueDirectory.filter((league) => league.id === code),
-      fixtures,
+      visibleFixtures,
     );
     const fixtureMap = new Map(
-      fixtures.map((fixture) => [
+      visibleFixtures.map((fixture) => [
         fixture.id,
         normalizeFixture(fixture),
       ]),
@@ -743,14 +908,18 @@ export async function getFootballLeagueScoresPayload(
       };
 
     return {
-      degraded: aggregate.degraded,
-      upstreamLastUpdated:
-        aggregate.upstreamLastUpdated ?? table?.last_updated ?? undefined,
       data: {
         league,
         liveMatches: aggregate.liveMatches,
         finishedMatches: aggregate.finishedMatches,
         lastUpdated: aggregate.upstreamLastUpdated ?? table?.last_updated ?? null,
+      },
+      meta: {
+        degraded: aggregate.degraded,
+        upstreamLastUpdated:
+          aggregate.upstreamLastUpdated ?? table?.last_updated ?? undefined,
+        filteredFixtures,
+        warnings,
       },
     };
   });

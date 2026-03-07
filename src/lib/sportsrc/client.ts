@@ -1,5 +1,7 @@
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
+
 import { AppError, fromUpstreamStatus } from "@/lib/http/errors";
 import type {
   RawFootballDetail,
@@ -84,6 +86,15 @@ async function sportsrcRequest<T>(
   const parsed = schema.safeParse(json);
 
   if (!parsed.success) {
+    Sentry.addBreadcrumb({
+      category: "sportsrc",
+      level: "error",
+      message: "SportSRC response shape changed unexpectedly.",
+      data: {
+        url: url.toString(),
+      },
+    });
+
     throw new AppError(
       "UPSTREAM_INVALID",
       "SportSRC response shape changed unexpectedly.",

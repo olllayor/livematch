@@ -7,6 +7,8 @@ export type ApiMeta = {
   stale: boolean;
   degraded: boolean;
   upstreamLastUpdated?: string;
+  filteredFixtures?: number;
+  warnings?: string[];
 };
 
 export type ApiResponse<T> =
